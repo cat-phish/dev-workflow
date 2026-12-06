@@ -1,0 +1,10 @@
+[Unit]
+Description=Run bounded nightly research brief at 04:00 (with 05:00 retry if deferred by idle guard)
+
+[Timer]
+OnCalendar=*-*-* 04:00,05:00
+RandomizedDelaySec=2m
+Persistent=false
+
+[Install]
+WantedBy=timers.target

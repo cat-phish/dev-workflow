@@ -1,0 +1,17 @@
+[Unit]
+Description=Bounded nightly cross-repo research brief (wf brief)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/code
+Environment=PATH=%h/.local/bin:%h/.nix-profile/bin:/run/current-system/sw/bin:/usr/local/bin:/usr/bin:/bin
+Environment=WF_BRIEF_IDLE_MINUTES=45
+Environment=WF_BRIEF_HARNESS=claude
+Environment=WF_BRIEF_MODEL=sonnet
+Environment=WF_BRIEF_MAX_TURNS=12
+Environment=WF_BRIEF_TIMEOUT_MINUTES=10
+EnvironmentFile=-%h/.config/wf-daily-brief.env
+ExecStart=%h/.local/bin/wf brief --run
+Nice=10

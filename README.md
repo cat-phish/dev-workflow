@@ -46,7 +46,36 @@ wf adopt ~/code/barista-assistant
 
 # Run the end-of-day cross-repo brief (skips if nothing changed since last run)
 wf brief --context
+wf brief --run --dry-run --min-idle-minutes 45
 wf brief --run --harness claude --max-turns 12 --model sonnet
+```
+
+## Scheduled Nightly Brief (systemd user timer)
+
+`deploy/wf-daily-brief.service` and `deploy/wf-daily-brief.timer` run
+`wf brief --run` at **04:00** with a **45-minute idle guard** and a **05:00**
+fallback:
+- If nothing changed since the last brief, it exits immediately (0 tokens).
+- If you edited code within the last 45 minutes, the 04:00 run defers without
+  updating `.state.json`, and the 05:00 run picks it up once you stop coding.
+- If 04:00 succeeds, 05:00 sees no new changes and exits immediately (0 tokens).
+
+To enable it:
+
+```bash
+mkdir -p ~/.config/systemd/user
+cp ~/code/dev-workflow/deploy/wf-daily-brief.{service,timer} ~/.config/systemd/user/
+systemctl --user daemon-reload
+systemctl --user enable --now wf-daily-brief.timer
+systemctl --user list-timers wf-daily-brief.timer
+```
+
+Optional overrides go in `~/.config/wf-daily-brief.env`, for example:
+
+```ini
+WF_BRIEF_HARNESS=codex
+WF_BRIEF_IDLE_MINUTES=60
+WF_BRIEF_MAX_TURNS=12
 ```
 
 ## Workflow overview (Shape Up Cycles)

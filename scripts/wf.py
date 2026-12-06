@@ -16,12 +16,15 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import fcntl
 import json
 import os
 import shutil
 import stat
 import subprocess
 import sys
+import tempfile
+import time
 import tomllib
 from pathlib import Path
 
@@ -565,6 +568,49 @@ def discover_changed_repos(state: dict) -> list[dict]:
     return changed
 
 
+def latest_activity_timestamp(changed: list[dict]) -> tuple[float, str]:
+    """Return (newest_unix_ts, label) across commits, dirty files, and .plans/."""
+    newest_ts = 0.0
+    newest_label = ""
+    for repo in changed:
+        rpath = Path(repo["path"])
+        name = repo["name"]
+        rc, ct = run_git(rpath, "log", "-1", "--format=%ct")
+        if rc == 0 and ct.isdigit():
+            ts = float(ct)
+            if ts > newest_ts:
+                newest_ts = ts
+                newest_label = f"{name} (commit)"
+
+        _, status_out = run_git(rpath, "status", "--porcelain", "-uall")
+        for line in status_out.splitlines():
+            if not line:
+                continue
+            rel = line[3:].strip().split(" -> ")[-1]
+            fpath = rpath / rel
+            try:
+                if fpath.exists():
+                    ts = fpath.stat().st_mtime
+                    if ts > newest_ts:
+                        newest_ts = ts
+                        newest_label = f"{name}/{rel}"
+            except OSError:
+                pass
+
+        for plan_rel in repo.get("active_plans", []):
+            ppath = rpath / plan_rel
+            try:
+                if ppath.exists():
+                    ts = ppath.stat().st_mtime
+                    if ts > newest_ts:
+                        newest_ts = ts
+                        newest_label = f"{name}/{plan_rel}"
+            except OSError:
+                pass
+
+    return newest_ts, newest_label
+
+
 def init_briefs_dir() -> None:
     BRIEFS_ROOT.mkdir(parents=True, exist_ok=True)
     (BRIEFS_ROOT / "docs").mkdir(parents=True, exist_ok=True)
@@ -636,42 +682,85 @@ def cmd_brief(args: argparse.Namespace) -> int:
         return 0
 
     if args.run:
-        if not changed:
-            log("No repos changed since last brief. Skipping run (0 tokens spent).")
+        lock_path = Path(tempfile.gettempdir()) / "wf-brief.lock"
+        lock_file = lock_path.open("w", encoding="utf-8")
+        try:
+            fcntl.flock(lock_file.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            log(f"Another wf brief run is already active ({lock_path}). Skipping.")
+            lock_file.close()
             return 0
-        target.parent.mkdir(parents=True, exist_ok=True)
-        prompt = (
-            "Follow the daily-brief skill strictly. Run `wf brief --context`, "
-            "inspect only the changed repos within the 12-file / 2-search cap, "
-            f"write a plain-language brief (under 180 lines, junior-dev readable) to {target}, "
-            "and finish by running `wf brief --mark-done`. Never edit project code."
-        )
-        if args.harness == "claude":
-            cmd = [
-                "claude",
-                "-p",
-                prompt,
-                "--max-turns",
-                str(args.max_turns),
-                "--model",
-                args.model,
-                "--allowedTools",
-                "Read,Grep,Glob,WebSearch,Write,Bash(wf brief *)",
-            ]
-        elif args.harness == "codex":
-            cmd = [
-                "codex",
-                "exec",
-                "--cd",
-                str(CODE_ROOT),
-                prompt,
-            ]
-        else:
-            sys.exit(f"Unsupported harness: {args.harness}")
 
-        log("Running: " + " ".join(cmd[:6]) + " ...")
-        proc = subprocess.run(cmd, cwd=str(CODE_ROOT), check=False)
-        return proc.returncode
+        try:
+            if not changed:
+                log("No repos changed since last brief. Skipping run (0 tokens spent).")
+                return 0
+
+            min_idle = args.min_idle_minutes
+            if min_idle > 0:
+                latest_ts, latest_label = latest_activity_timestamp(changed)
+                idle_sec = time.time() - latest_ts
+                if latest_ts > 0 and idle_sec < min_idle * 60:
+                    mins = max(0, int(idle_sec // 60))
+                    log(
+                        f"Recent activity in {latest_label} ({mins}m ago < {min_idle}m idle guard). "
+                        "Deferring brief (0 tokens spent)."
+                    )
+                    return 0
+
+            prompt = (
+                "Follow the daily-brief skill strictly. Run `wf brief --context`, "
+                "inspect only the changed repos within the 12-file / 2-search cap, "
+                f"write a plain-language brief (under 180 lines, junior-dev readable) to {target}, "
+                "and finish by running `wf brief --mark-done`. Never edit project code."
+            )
+            if args.harness == "claude":
+                cmd = [
+                    "claude",
+                    "-p",
+                    prompt,
+                    "--max-turns",
+                    str(args.max_turns),
+                    "--model",
+                    args.model,
+                    "--allowedTools",
+                    "Read,Grep,Glob,WebSearch,Write,Bash(wf brief *)",
+                ]
+            elif args.harness == "codex":
+                cmd = [
+                    "codex",
+                    "exec",
+                    "--cd",
+                    str(CODE_ROOT),
+                    prompt,
+                ]
+            else:
+                sys.exit(f"Unsupported harness: {args.harness}")
+
+            if args.dry_run:
+                log(f"[DRY RUN] Would run ({args.harness}) for {len(changed)} changed repo(s): {', '.join(r['name'] for r in changed)}")
+                log(f"[DRY RUN] Target: {target}")
+                log(f"[DRY RUN] Command: {' '.join(cmd[:6])} ...")
+                return 0
+
+            target.parent.mkdir(parents=True, exist_ok=True)
+            log("Running: " + " ".join(cmd[:6]) + " ...")
+            try:
+                proc = subprocess.run(
+                    cmd,
+                    cwd=str(CODE_ROOT),
+                    check=False,
+                    timeout=args.timeout_minutes * 60,
+                )
+                return proc.returncode
+            except subprocess.TimeoutExpired:
+                log(f"wf brief timed out after {args.timeout_minutes} minute(s); state was not marked done.")
+                return 124
+        finally:
+            try:
+                fcntl.flock(lock_file.fileno(), fcntl.LOCK_UN)
+            finally:
+                lock_file.close()
 
     sys.exit("Specify one of --init, --context, --mark-done, or --run.")
 
@@ -711,9 +800,14 @@ def main() -> int:
     p_brief.add_argument("--context", action="store_true", help="Print changed-repo digest since last run")
     p_brief.add_argument("--mark-done", action="store_true", help="Record current timestamp and repo SHAs")
     p_brief.add_argument("--run", action="store_true", help="Run bounded brief via Claude or Codex")
-    p_brief.add_argument("--harness", choices=("claude", "codex"), default="claude")
-    p_brief.add_argument("--max-turns", type=int, default=12)
-    p_brief.add_argument("--model", default="sonnet")
+    p_brief.add_argument("--dry-run", action="store_true", help="Check idle guard and print command without invoking harness")
+    p_brief.add_argument("--harness", choices=("claude", "codex"), default=os.environ.get("WF_BRIEF_HARNESS", "claude"))
+    p_brief.add_argument("--max-turns", type=int, default=int(os.environ.get("WF_BRIEF_MAX_TURNS", "12")))
+    p_brief.add_argument("--model", default=os.environ.get("WF_BRIEF_MODEL", "sonnet"))
+    p_brief.add_argument("--min-idle-minutes", type=int, default=int(os.environ.get("WF_BRIEF_IDLE_MINUTES", "0")),
+                         help="Defer if any changed repo was modified within the last N minutes")
+    p_brief.add_argument("--timeout-minutes", type=int, default=int(os.environ.get("WF_BRIEF_TIMEOUT_MINUTES", "10")),
+                         help="Hard timeout for the headless harness run")
     p_brief.set_defaults(func=cmd_brief)
 
     args = parser.parse_args()
