@@ -10,13 +10,20 @@ description: >-
 Defensive audit of the user's own codebase. Scope each run to **one trust
 boundary** or **one fix diff**—never audit an entire large repo in one prompt.
 
+## Storage Rule (Public-Repo Safe)
+- Write all raw scanner outputs, attack-surface maps, and **any unfixed or
+  deferred findings** to gitignored **`.plans/security/`** (visible in
+  `agent-docs-viewer`, never committed to git).
+- Put only **sanitized, safe-to-publish** docs (high-level security model,
+  hardening lessons after fixes ship) in tracked `docs/security/`.
+
 ## Modes
 
 ### Mode A — Surface & Scanners (Setup)
 1. Run available static scanners (`gitleaks`, `npm audit` / `pip-audit`,
    `semgrep`, `trivy` if installed). Deduplicate hits, drop test fixtures, list
-   missing tools, and save raw summaries to `.plans/audits/scanners.md`.
-2. Map or update `docs/security/surface.md`: table of numbered entry points
+   missing tools, and save raw summaries to `.plans/security/scanners.md`.
+2. Map or update `.plans/security/surface.md`: table of numbered entry points
    (HTTP routes, webhooks, CLI, workers, imports) with `file:line`, auth/trust
    check (or `none found`), inputs, and dangerous sinks. List facts only; no
    recommendations.
@@ -31,8 +38,8 @@ callees needed to trace data flow). For each confirmed finding write:
 - **Fix (2–4 lines)** + **Who could be affected** (shared IPs, big workspaces,
   legitimate edge cases).
 - **Failing test description** (describe the regression test; no exploits).
-- Also list what you checked and found safe. Save summary to
-  `docs/security/findings/` (or `.plans/audits/`).
+- Also list what you checked and found safe. Save findings to
+  `.plans/security/findings/` (never commit unfixed findings to a public repo).
 
 ### Mode C — Attack the Fix Diff
 Before approving any security fix PR:

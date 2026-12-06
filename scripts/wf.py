@@ -426,8 +426,8 @@ def cmd_doctor(args: argparse.Namespace) -> int:
         if (repo / "specs").is_dir() and not (repo / "docs" / "specs").is_dir():
             log("  WARN  root specs/ is hidden from agent-docs-viewer (move to docs/specs/)")
             issues += 1
-        if (repo / "audit").is_dir() and not (repo / "docs" / "security").is_dir():
-            log("  WARN  root audit/ is hidden from agent-docs-viewer (move summaries to docs/security/)")
+        if (repo / "audit").is_dir() and not (repo / ".plans" / "security").is_dir():
+            log("  WARN  root audit/ is hidden from agent-docs-viewer (move unfixed/private audit files to gitignored .plans/security/; keep only sanitized public docs in docs/security/)")
             issues += 1
 
         gi = repo / ".gitignore"
