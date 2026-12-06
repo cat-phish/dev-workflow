@@ -19,6 +19,7 @@ import datetime as dt
 import fcntl
 import json
 import os
+import re
 import shutil
 import stat
 import subprocess
@@ -611,6 +612,102 @@ def latest_activity_timestamp(changed: list[dict]) -> tuple[float, str]:
     return newest_ts, newest_label
 
 
+def classify_brief_error(output: str, returncode: int | None, timed_out: bool) -> tuple[str, str]:
+    """Return (short_reason, action_hint) for a failed brief run."""
+    low = output.lower()
+    if timed_out:
+        return (
+            "Run timed out",
+            "Check network/harness health and re-run `wf brief --run` (or let tomorrow's timer catch up).",
+        )
+    auth_markers = (
+        "oauth",
+        "unauthorized",
+        "401",
+        "authentication",
+        "not logged in",
+        "please log in",
+        "token expired",
+        "expired token",
+        "invalid_grant",
+        "re-authenticate",
+        "credentials",
+        "login required",
+    )
+    if any(m in low for m in auth_markers):
+        return (
+            f"OAuth / authentication failure (exit {returncode})",
+            "Refresh your login on this VM (run `claude` interactively, or `codex login` if using Codex), then run `wf brief --run`.",
+        )
+    quota_markers = ("rate limit", "429", "usage limit", "quota", "limit reached", "overloaded")
+    if any(m in low for m in quota_markers):
+        return (
+            f"Usage or rate limit reached (exit {returncode})",
+            "No changes were marked done; the next scheduled run will pick up once quota resets.",
+        )
+    if returncode == 0:
+        return (
+            "Harness exited without writing the brief file",
+            "Check `journalctl --user -u wf-daily-brief.service -n 50` and re-run `wf brief --run`.",
+        )
+    return (
+        f"Harness exited with code {returncode}",
+        "Check `journalctl --user -u wf-daily-brief.service -n 50` and re-run `wf brief --run`.",
+    )
+
+
+def redact_excerpt(text: str, max_lines: int = 20) -> str:
+    cleaned = re.sub(r"(Bearer\s+)[A-Za-z0-9._\-]+", r"\1[REDACTED]", text)
+    cleaned = re.sub(r"\bsk-[A-Za-z0-9_\-]{12,}\b", "[REDACTED]", cleaned)
+    lines = [line.rstrip() for line in cleaned.strip().splitlines() if line.strip()]
+    if not lines:
+        return "(no output captured)"
+    return "\n".join(lines[-max_lines:])
+
+
+def write_brief_failure(
+    target: Path,
+    harness: str,
+    model: str,
+    changed: list[dict],
+    reason: str,
+    action: str,
+    output: str,
+) -> None:
+    target.parent.mkdir(parents=True, exist_ok=True)
+    now_local = dt.datetime.now()
+    today_str = now_local.date().isoformat()
+    time_str = now_local.strftime("%H:%M")
+    repos_md = "\n".join(f"- `{r['name']}` (`{r['branch']}`)" for r in changed)
+    excerpt = redact_excerpt(output)
+
+    if target.is_file() and target.stat().st_size > 0 and not target.read_text(encoding="utf-8", errors="replace").startswith("# Daily Brief Failed"):
+        section = (
+            f"\n\n## Run Error ({time_str})\n\n"
+            f"- **Harness:** `{harness}` (`{model}`)\n"
+            f"- **Reason:** {reason}\n"
+            f"- **Next step:** {action}\n"
+            f"- **State:** `.state.json` was not advanced, so unchanged work will be included next time.\n\n"
+            f"```text\n{excerpt}\n```\n"
+        )
+        with target.open("a", encoding="utf-8") as f:
+            f.write(section)
+    else:
+        body = (
+            f"# Daily Brief Failed ({today_str})\n\n"
+            f"- **Time:** {time_str}\n"
+            f"- **Harness:** `{harness}` (`{model}`)\n"
+            f"- **Reason:** {reason}\n"
+            f"- **Next step:** {action}\n"
+            f"- **State:** `.state.json` was not advanced, so all pending changes will be included once resolved.\n\n"
+            f"## Changed Repos Waiting for Brief\n\n"
+            f"{repos_md}\n\n"
+            f"## Error Excerpt\n\n"
+            f"```text\n{excerpt}\n```\n"
+        )
+        target.write_text(body, encoding="utf-8")
+
+
 def init_briefs_dir() -> None:
     BRIEFS_ROOT.mkdir(parents=True, exist_ok=True)
     (BRIEFS_ROOT / "docs").mkdir(parents=True, exist_ok=True)
@@ -744,17 +841,39 @@ def cmd_brief(args: argparse.Namespace) -> int:
                 return 0
 
             target.parent.mkdir(parents=True, exist_ok=True)
+            pre_mtime = target.stat().st_mtime if target.is_file() else 0.0
             log("Running: " + " ".join(cmd[:6]) + " ...")
             try:
                 proc = subprocess.run(
                     cmd,
                     cwd=str(CODE_ROOT),
+                    capture_output=True,
+                    text=True,
                     check=False,
                     timeout=args.timeout_minutes * 60,
                 )
-                return proc.returncode
-            except subprocess.TimeoutExpired:
-                log(f"wf brief timed out after {args.timeout_minutes} minute(s); state was not marked done.")
+                combined = ((proc.stdout or "") + "\n" + (proc.stderr or "")).strip()
+                if combined:
+                    print(combined)
+                post_mtime = target.stat().st_mtime if target.is_file() else 0.0
+                wrote_brief = target.is_file() and post_mtime > pre_mtime and target.stat().st_size > 0
+                if proc.returncode != 0 or not wrote_brief:
+                    reason, action = classify_brief_error(combined, proc.returncode, timed_out=False)
+                    write_brief_failure(target, args.harness, args.model, changed, reason, action, combined)
+                    log(f"Recorded failure notice in {target} ({reason}).")
+                    return proc.returncode if proc.returncode != 0 else 1
+                return 0
+            except subprocess.TimeoutExpired as exc:
+                out = (exc.stdout or b"") if isinstance(exc.stdout, bytes) else (exc.stdout or "")
+                err = (exc.stderr or b"") if isinstance(exc.stderr, bytes) else (exc.stderr or "")
+                if isinstance(out, bytes):
+                    out = out.decode("utf-8", errors="replace")
+                if isinstance(err, bytes):
+                    err = err.decode("utf-8", errors="replace")
+                combined = (out + "\n" + err).strip()
+                reason, action = classify_brief_error(combined, None, timed_out=True)
+                write_brief_failure(target, args.harness, args.model, changed, f"Timed out after {args.timeout_minutes}m", action, combined)
+                log(f"wf brief timed out after {args.timeout_minutes} minute(s); recorded notice in {target}.")
                 return 124
         finally:
             try:
