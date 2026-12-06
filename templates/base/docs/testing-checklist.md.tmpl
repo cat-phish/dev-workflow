@@ -1,0 +1,17 @@
+# Testing Checklist
+
+Changes pushed to `testing` that must be verified in real use before merging to
+`main`.
+
+- **When pushing `dev -> testing`:** append a dated section with the commit
+  range and one `- [ ]` item per user-visible change ("where to go, what to do,
+  what should happen"), ending with `(<sha>, YYYY-MM-DD)` or
+  `(<first>..<last>, YYYY-MM-DD)`.
+- **While testing:** tick `- [x]` once verified. If broken, leave unticked with
+  a note; the fix adds a retest item.
+- **Merging `testing -> main`:** merge only up to the commit immediately before
+  the oldest unticked item (stepping back before a ticked range if it straddles
+  that point). Never cherry-pick past unticked items. Tag `main` and remove
+  the shipped items from this file.
+
+<!-- Sections go below, oldest first. -->

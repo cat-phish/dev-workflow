@@ -1,0 +1,11 @@
+title = "Project gitleaks configuration"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Ignore example env files and test fixtures with fake tokens"
+paths = [
+  '''\.env\.example$''',
+  '''(^|/)tests?/fixtures/''',
+]

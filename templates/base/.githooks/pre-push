@@ -1,0 +1,17 @@
+#!/bin/sh
+# Blocks pushes to `testing` that change app code without updating docs/testing-checklist.md.
+zero=0000000000000000000000000000000000000000
+while read -r local_ref local_sha remote_ref remote_sha; do
+  [ "$remote_ref" = refs/heads/testing ] || continue
+  [ "$local_sha" = "$zero" ] && continue
+  [ "$remote_sha" = "$zero" ] && continue
+  git diff --quiet "$remote_sha" "$local_sha" -- docs/testing-checklist.md 2>/dev/null || continue
+  changed=$(git diff --name-only "$remote_sha" "$local_sha" -- \
+    ':(exclude)docs/**' ':(exclude)*.md' ':(exclude).githooks/**' ':(exclude)scripts/**' \
+    ':(exclude,glob)**/*.test.*' ':(exclude,glob)**/*.spec.*' ':(exclude,glob)**/tests/**')
+  [ -z "$changed" ] && continue
+  echo "pre-push: this push to testing changes app files without updating docs/testing-checklist.md." >&2
+  echo "Add QA items for user-visible changes first (see release-promote skill)." >&2
+  exit 1
+done
+exit 0

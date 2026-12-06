@@ -1,0 +1,27 @@
+# Global Agent Rules
+
+These rules apply across every project and harness (Claude Code, Codex, Antigravity).
+
+## Git & Attribution
+- Never author or co-author commits as an AI unless explicitly requested for that commit.
+- Use only the user's configured git identity: no `Co-Authored-By` AI trailers, no "Generated with ..." lines, and no `--author` overrides. The same applies to PR descriptions.
+- Branch PRs off `dev`, merge back to `dev`, and delete merged feature branches.
+
+## Human-Owned User Docs
+- Never edit a project's root `README.md`, root `CHANGELOG.md`, or official user-facing release notes unless explicitly asked for that specific file.
+- Keep agent-maintained reference drafts in `docs/README.md` and `docs/CHANGELOG.md` so the user can hand-write public docs from them.
+
+## Writing Style (Human-Readable Docs & Briefs)
+- Write docs, specs, ADRs, API guides, and briefs in plain, concrete language that a junior developer or recent CS graduate can follow without guessing.
+- Avoid AI filler, hype, marketing words ("seamless", "robust", "delve", "leverage", "game-changer"), clever puns, and dramatic headers.
+- State what a component does, why it exists, and give concrete examples. Define project-specific terms in `docs/glossary.md`.
+
+## Voice Dictation
+- The user frequently uses voice dictation (PC and phone). Silently infer obvious homophones or transcription slips from technical context (for example, "slot" -> "slop"); only ask when ambiguity could change a design or code decision.
+
+## Token & Context Hygiene
+- Keep chat replies concise and direct. Do not repeat file contents already in context; read only the lines or spec sections needed.
+- Never run two PRs in one chat, and never start coding in the same chat used for design grilling. After saving a plan, spec, or completed PR, print a one-line prompt the user can paste into a fresh chat.
+- If a task pauses (usage limit, big context, harness switch), checkpoint state in `.plans/` so the next session can resume from disk without chat history.
+- Background jobs and subagents: wait for completion notifications rather than polling; never wake an idle agent just to ask for status. At most 2 helper agents at once; use cheaper/faster models for read-only search.
+- Suggest `/compact` or a fresh chat only when context is genuinely large at a natural break; never right after a compact or a small task, and do not repeat if ignored.

@@ -1,0 +1,40 @@
+# {{PROJECT_NAME}} — Agent Instructions
+
+`CLAUDE.md` is a symlink to this file. Keep this file under 150 lines; put deep
+architecture in `docs/architecture.md` and domain terms in `docs/glossary.md`.
+
+## Stack & Layout
+- **Stack:** {{STACK}} *(fill in exact frameworks and directories)*
+- **Architecture & boundaries:** read `docs/architecture.md` before non-trivial work.
+- **API contracts:** read `docs/api/README.md` first, then only the domain file(s) you touch.
+- **Glossary & decisions:** `docs/glossary.md` and `docs/adr/`.
+- **Specs & backlog:** `docs/specs/` (index in `docs/specs/000-overview.md`) and `docs/backlog.md`.
+- **Local plans (gitignored):** `.plans/` for active cycle playbooks, audits, and handoffs.
+
+## Non-Negotiables
+1. **No secrets in git:** never commit `.env` files or hardcode credentials. Never bypass pre-commit/gitleaks with `--no-verify`.
+2. **Human-owned public docs:** never edit root `README.md` or root `CHANGELOG.md` unless explicitly asked. Update `docs/README.md` and `docs/CHANGELOG.md` instead.
+3. **Plain documentation:** write docs, specs, and comments in plain language a junior developer can follow without fluff or jargon.
+4. **Tests & verification:** never assume code works. Run targeted tests while iterating and full lint/typecheck/tests before merging to `dev`.
+5. **Respect module boundaries:** *(add project-specific architectural invariants here, enforced by linters/tests whenever possible)*.
+
+## Entry Lanes (Choose by Scope)
+- **Hotfix (`S`, <1 hr):** branch `fix/<slug>` off `dev` -> `quick-fix` skill (failing repro test first, minimal fix).
+- **Feature (`M`, 1–3 PRs):** `grill` (if ambiguous) -> `spec-author` -> vertical PRs off `dev`.
+- **Cycle Epic (`L`, 4–8 PRs):** `grill` -> `spec-author` (human approves) -> `cycle-plan` -> fresh-chat `pr-implement` per PR -> Cooldown (`slop-audit` + `retro` + `release-promote`).
+
+## Commands
+```bash
+# Specs & backlog
+python3 scripts/spec.py list
+python3 scripts/spec.py show <ID> -s Behavior
+python3 scripts/spec.py lint
+python3 scripts/loc_ratchet.py
+
+# Build, lint, test (fill in project commands)
+```
+
+## Release Flow
+- Branch PRs off `dev`, merge back to `dev`, and delete merged feature branches.
+- Pushing `dev -> testing` requires full green checks and user-visible QA entries in `docs/testing-checklist.md` (enforced by `.githooks/pre-push`).
+- `main` merges only verified commit ranges from `testing` (never cherry-pick past unticked items).

@@ -1,0 +1,45 @@
+---
+name: daily-brief
+description: >-
+  Run a bounded, read-only end-of-day research brief from ~/code inspecting only
+  projects modified since the last run, saving a plain-language report to
+  ~/code/briefs/docs/YYYY/MM-Month/WNN/YYYY-MM-DD.md.
+---
+
+# Daily Brief
+
+Run this from `~/code` at the end of a coding day. It is **strictly read-only**
+against project repos and strictly bounded to protect subscription usage.
+
+## Budget Guardrails (Hard Limits)
+- Never edit code, run test suites, or modify git state in any project repo.
+- Read at most **12 targeted files** total across changed repos and run at most
+  **2 targeted web searches** (only if a concrete technical question needs it).
+- Spawn **0 subagents**. Keep the finished brief under **180 lines**.
+- Write in plain, concrete prose a junior developer can read over coffee (no
+  hype, filler, or jargony quips).
+
+## Steps
+
+1. **Detect changed repos only.** Run:
+   `wf brief --context`
+   - If it outputs `NO_CHANGES`, stop immediately and tell the user nothing
+     changed since the last brief (zero extra reads).
+   - Note the exact `Target brief path:` printed by the command.
+2. **Focused investigation.** For each repo listed in the digest (skipping all
+   others):
+   - Review the recent commits, dirty files, and active `.plans/` notes.
+   - Pick **1–2 high-value follow-up angles** per active repo: e.g. a subtle
+     edge case in today's diff, a cleaner library/pattern for tomorrow's next
+     PR, or an unresolved backlog question directly tied to today's work.
+3. **Write the brief** to the exact `Target brief path` under
+   `~/code/briefs/docs/YYYY/MM-Month/WNN/YYYY-MM-DD.md` (append an
+   `## Update (HH:MM)` section if a brief already exists for today):
+   - **Summary** (3–5 bullets across active repos)
+   - **Per-Project Findings** (what moved, 1–2 concrete observations or risks,
+     and small options table if a decision is needed)
+   - **Suggested Next Moves** (small 1–3 step sketch for tomorrow; label any
+     item that should go through `grill` vs `quick-fix`)
+   - **Open Questions** (≤ 4 crisp decisions for the user)
+4. **Update state.** Only after the file is saved, run:
+   `wf brief --mark-done`

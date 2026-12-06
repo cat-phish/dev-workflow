@@ -1,0 +1,724 @@
+#!/usr/bin/env python3
+"""wf — Central CLI for dev-workflow management, multi-harness sync, and daily briefs.
+
+Stdlib only (Python 3.11+).
+
+Subcommands:
+    wf sync-global [--dry-run] [--no-hook]
+    wf init <dir> --stack <python-react|ts-monorepo|node|minimal> [--name <name>]
+    wf adopt <dir> [--dry-run]
+    wf doctor [dir]
+    wf update <dir> [--dry-run]
+    wf brief (--init | --context | --mark-done | --run) [options]
+"""
+
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import json
+import os
+import shutil
+import stat
+import subprocess
+import sys
+import tomllib
+from pathlib import Path
+
+WORKFLOW_VERSION = 1
+WORKFLOW_ROOT = Path(__file__).resolve().parent.parent
+HOME = Path.home()
+CODE_ROOT = Path(os.environ.get("WF_CODE_ROOT", str(HOME / "code"))).resolve()
+BRIEFS_ROOT = Path(os.environ.get("WF_BRIEFS_ROOT", str(CODE_ROOT / "briefs"))).resolve()
+BRIEFS_STATE = BRIEFS_ROOT / ".state.json"
+
+DEFAULT_BRIEF_IGNORE = ["briefs", "dev-workflow"]
+
+
+def log(msg: str) -> None:
+    print(msg)
+
+
+def run_git(repo: Path, *args: str) -> tuple[int, str]:
+    proc = subprocess.run(
+        ["git", "-C", str(repo), *args],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    return proc.returncode, proc.stdout.strip()
+
+
+def ensure_symlink(target: Path, link_path: Path, dry_run: bool) -> str:
+    """Create or update link_path -> target. Backs up regular files before replacing."""
+    if link_path.is_symlink():
+        current = link_path.resolve()
+        if current == target.resolve():
+            return f"  ok      {link_path} -> {target}"
+        action = f"  relink  {link_path} -> {target} (was {link_path.readlink()})"
+        if not dry_run:
+            link_path.unlink()
+            link_path.symlink_to(target)
+        return action
+
+    if link_path.exists():
+        backup = link_path.with_name(link_path.name + ".pre-wf.bak")
+        action = f"  backup  {link_path} -> {backup}; link -> {target}"
+        if not dry_run:
+            if backup.exists():
+                backup = link_path.with_name(
+                    f"{link_path.name}.pre-wf-{dt.datetime.now().strftime('%Y%m%d%H%M%S')}.bak"
+                )
+            shutil.move(str(link_path), str(backup))
+            link_path.symlink_to(target)
+        return action
+
+    action = f"  link    {link_path} -> {target}"
+    if not dry_run:
+        link_path.parent.mkdir(parents=True, exist_ok=True)
+        link_path.symlink_to(target)
+    return action
+
+
+def sync_claude_stop_hook(hook_path: Path, dry_run: bool) -> str:
+    settings_path = HOME / ".claude" / "settings.json"
+    if not settings_path.is_file():
+        return f"  skip    {settings_path} not found"
+
+    data = json.loads(settings_path.read_text(encoding="utf-8"))
+    hooks = data.setdefault("hooks", {})
+    stop_entries = hooks.setdefault("Stop", [])
+    cmd = f"python3 {hook_path}"
+
+    for entry in stop_entries:
+        for h in entry.get("hooks", []):
+            if h.get("command") == cmd:
+                return f"  ok      Claude Stop hook already registered ({cmd})"
+
+    stop_entries.append(
+        {
+            "hooks": [
+                {
+                    "type": "command",
+                    "command": cmd,
+                    "timeout": 5,
+                }
+            ]
+        }
+    )
+    if not dry_run:
+        settings_path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    return f"  update  Registered Claude Stop hook in {settings_path}"
+
+
+def cmd_sync_global(args: argparse.Namespace) -> int:
+    dry = args.dry_run
+    mode = "DRY RUN" if dry else "APPLY"
+    log(f"=== wf sync-global ({mode}) ===")
+
+    rules_src = WORKFLOW_ROOT / "global" / "RULES.md"
+    skills_dir = WORKFLOW_ROOT / "skills"
+    skill_paths = sorted(p for p in skills_dir.iterdir() if p.is_dir() and (p / "SKILL.md").is_file())
+
+    log("\n[1] Global Rules:")
+    rule_targets = [
+        HOME / ".claude" / "CLAUDE.md",
+        HOME / ".codex" / "AGENTS.md",
+        HOME / ".gemini" / "config" / "AGENTS.md",
+    ]
+    for dst in rule_targets:
+        log(ensure_symlink(rules_src, dst, dry))
+
+    log(f"\n[2] Global Skills ({len(skill_paths)} portable skills):")
+    skill_roots = [
+        ("Claude", HOME / ".claude" / "skills"),
+        ("Codex", HOME / ".codex" / "skills"),
+        ("Antigravity", HOME / ".gemini" / "config" / "skills"),
+    ]
+    for label, root in skill_roots:
+        log(f"  -- {label} ({root}) --")
+        # Prune stale symlinks that point into this repo's skills/ dir (e.g. after a rename)
+        if root.is_dir():
+            active_names = {s.name for s in skill_paths}
+            for existing in sorted(root.iterdir()):
+                if existing.is_symlink() and existing.name not in active_names:
+                    try:
+                        resolved = existing.resolve(strict=False)
+                        if resolved.is_relative_to(skills_dir.resolve()):
+                            log(f"  prune   {existing} (stale skill symlink)")
+                            if not dry:
+                                existing.unlink()
+                    except OSError:
+                        pass
+        for skill in skill_paths:
+            log("  " + ensure_symlink(skill, root / skill.name, dry).strip())
+
+    if not args.no_hook:
+        log("\n[3] Claude Code Context-Nudge Hook:")
+        hook_src = WORKFLOW_ROOT / "hooks" / "wf-context-nudge.py"
+        hook_dst = HOME / ".claude" / "hooks" / "wf-context-nudge.py"
+        log(ensure_symlink(hook_src, hook_dst, dry))
+        log(sync_claude_stop_hook(hook_dst, dry))
+
+    log("\n[4] CLI Symlink (~/.local/bin/wf):")
+    wf_src = WORKFLOW_ROOT / "scripts" / "wf.py"
+    wf_dst = HOME / ".local" / "bin" / "wf"
+    log(ensure_symlink(wf_src, wf_dst, dry))
+    if not dry:
+        wf_src.chmod(wf_src.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
+
+    log("\nDone." if not dry else "\nDry run complete (no files changed). Run without --dry-run to apply.")
+    return 0
+
+
+def render_template(src: Path, replacements: dict[str, str]) -> str:
+    text = src.read_text(encoding="utf-8")
+    for k, v in replacements.items():
+        text = text.replace("{{" + k + "}}", v)
+    return text
+
+
+def write_if_missing(dst: Path, content: str, dry_run: bool, executable: bool = False) -> str:
+    if dst.exists():
+        return f"  exists  {dst}"
+    if not dry_run:
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        dst.write_text(content, encoding="utf-8")
+        if executable:
+            dst.chmod(dst.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
+    return f"  create  {dst}"
+
+
+def ensure_gitignore_line(repo: Path, line: str, dry_run: bool) -> str:
+    gi = repo / ".gitignore"
+    existing = gi.read_text(encoding="utf-8").splitlines() if gi.is_file() else []
+    if line in existing:
+        return f"  ok      .gitignore already has {line!r}"
+    if not dry_run:
+        with gi.open("a", encoding="utf-8") as f:
+            if existing and existing[-1] != "":
+                f.write("\n")
+            f.write(line + "\n")
+    return f"  append  {line!r} to {gi}"
+
+
+def workflow_toml_content(project_name: str, stack: str, specs_dir: str = "docs/specs", backlog: str = "docs/backlog.md") -> str:
+    return (
+        f'version = {WORKFLOW_VERSION}\n'
+        f'project = "{project_name}"\n'
+        f'stack = "{stack}"\n'
+        f'managed_by = "dev-workflow"\n\n'
+        f'[specs]\n'
+        f'dir = "{specs_dir}"\n'
+        f'backlog = "{backlog}"\n'
+        f'check_overview = true\n\n'
+        f'[ratchet]\n'
+        f'max_lines = 600\n'
+    )
+
+
+def cmd_init(args: argparse.Namespace) -> int:
+    target = Path(args.dir).expanduser().resolve()
+    name = args.name or target.name
+    dry = args.dry_run
+    replacements = {
+        "PROJECT_NAME": name,
+        "TODAY": dt.date.today().isoformat(),
+        "STACK": args.stack,
+    }
+    log(f"=== wf init {target} (stack={args.stack}) ===")
+
+    base_dir = WORKFLOW_ROOT / "templates" / "base"
+    for src in sorted(base_dir.rglob("*")):
+        if not src.is_file():
+            continue
+        rel = src.relative_to(base_dir)
+        is_tmpl = rel.name.endswith(".tmpl")
+        out_rel = rel.with_name(rel.name[:-5]) if is_tmpl else rel
+        dst = target / out_rel
+        content = render_template(src, replacements) if is_tmpl else src.read_text(encoding="utf-8")
+        exe = src.parent.name == ".githooks"
+        log(write_if_missing(dst, content, dry, executable=exe))
+
+    # Stack-specific pre-commit config
+    stack_precommit = WORKFLOW_ROOT / "templates" / "stacks" / args.stack / ".pre-commit-config.yaml"
+    if stack_precommit.is_file():
+        log(write_if_missing(target / ".pre-commit-config.yaml", stack_precommit.read_text(encoding="utf-8"), dry))
+
+    # Shared scripts
+    for script_name in ("spec.py", "loc_ratchet.py"):
+        src_script = WORKFLOW_ROOT / "scripts" / script_name
+        log(write_if_missing(target / "scripts" / script_name, src_script.read_text(encoding="utf-8"), dry, executable=True))
+
+    # .workflow.toml
+    log(write_if_missing(target / ".workflow.toml", workflow_toml_content(name, args.stack), dry))
+
+    # Symlinks for Claude compatibility
+    if not dry:
+        (target / ".agents" / "skills").mkdir(parents=True, exist_ok=True)
+        (target / ".claude").mkdir(parents=True, exist_ok=True)
+        (target / ".plans").mkdir(parents=True, exist_ok=True)
+        claude_md = target / "CLAUDE.md"
+        if not claude_md.exists() and not claude_md.is_symlink():
+            claude_md.symlink_to("AGENTS.md")
+        claude_skills = target / ".claude" / "skills"
+        if not claude_skills.exists() and not claude_skills.is_symlink():
+            claude_skills.symlink_to("../.agents/skills")
+    log(f"  link    {target / 'CLAUDE.md'} -> AGENTS.md")
+    log(f"  link    {target / '.claude' / 'skills'} -> ../.agents/skills")
+
+    for entry in (".plans/", ".claude/settings.local.json"):
+        log(ensure_gitignore_line(target, entry, dry))
+
+    log("\nNext steps:")
+    log(f"  1. cd {target} && git init -b dev")
+    log("  2. Fill in AGENTS.md and docs/architecture.md for your stack.")
+    log("  3. Run `pre-commit install` (or configure .githooks) and `python3 scripts/spec.py lint`.")
+    return 0
+
+
+def cmd_adopt(args: argparse.Namespace) -> int:
+    target = Path(args.dir).expanduser().resolve()
+    if not target.is_dir():
+        sys.exit(f"Directory not found: {target}")
+    dry = args.dry_run
+    name = target.name
+    log(f"=== wf adopt {target} ({'DRY RUN' if dry else 'APPLY'}) ===")
+
+    # Detect existing specs/backlog paths so adopt doesn't break existing repos
+    specs_dir = "docs/specs"
+    if not (target / "docs" / "specs").is_dir() and (target / "specs").is_dir():
+        specs_dir = "specs"
+    backlog = "docs/backlog.md"
+    if not (target / "docs" / "backlog.md").is_file() and (target / "BACKLOG.md").is_file():
+        backlog = "BACKLOG.md"
+
+    stack = "minimal"
+    if (target / "backend" / "pyproject.toml").is_file():
+        stack = "python-react"
+    elif (target / "package.json").is_file() and (target / "shared").is_dir():
+        stack = "ts-monorepo"
+    elif (target / "package.json").is_file():
+        stack = "node"
+
+    log(write_if_missing(target / ".workflow.toml", workflow_toml_content(name, stack, specs_dir, backlog), dry))
+    for script_name in ("spec.py", "loc_ratchet.py"):
+        src_script = WORKFLOW_ROOT / "scripts" / script_name
+        log(write_if_missing(target / "scripts" / script_name, src_script.read_text(encoding="utf-8"), dry, executable=True))
+
+    replacements = {"PROJECT_NAME": name, "TODAY": dt.date.today().isoformat(), "STACK": stack}
+    optional_docs = [
+        ("docs/glossary.md.tmpl", "docs/glossary.md"),
+        ("docs/adr/000-template.md", "docs/adr/000-template.md"),
+        ("docs/README.md.tmpl", "docs/README.md"),
+        ("docs/CHANGELOG.md.tmpl", "docs/CHANGELOG.md"),
+        ("CONTRIBUTING.md.tmpl", "CONTRIBUTING.md"),
+    ]
+    base_dir = WORKFLOW_ROOT / "templates" / "base"
+    for src_rel, dst_rel in optional_docs:
+        src = base_dir / src_rel
+        content = render_template(src, replacements) if src_rel.endswith(".tmpl") else src.read_text(encoding="utf-8")
+        log(write_if_missing(target / dst_rel, content, dry))
+
+    for entry in (".plans/", ".claude/settings.local.json"):
+        log(ensure_gitignore_line(target, entry, dry))
+
+    log("\nRun `wf doctor` on this repo to see remaining parity items (such as symlink direction or moving specs/ under docs/).")
+    return 0
+
+
+def cmd_update(args: argparse.Namespace) -> int:
+    target = Path(args.dir).expanduser().resolve()
+    wf_toml = target / ".workflow.toml"
+    if not wf_toml.is_file():
+        sys.exit(f"No .workflow.toml found in {target}. Run `wf adopt {target}` first.")
+    dry = args.dry_run
+    log(f"=== wf update {target} ({'DRY RUN' if dry else 'APPLY'}) ===")
+    for script_name in ("spec.py", "loc_ratchet.py"):
+        src = WORKFLOW_ROOT / "scripts" / script_name
+        dst = target / "scripts" / script_name
+        src_text = src.read_text(encoding="utf-8")
+        if dst.is_file() and dst.read_text(encoding="utf-8") == src_text:
+            log(f"  ok      {dst} is up to date")
+            continue
+        log(f"  update  {dst}")
+        if not dry:
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            dst.write_text(src_text, encoding="utf-8")
+            dst.chmod(dst.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
+    return 0
+
+
+def cmd_doctor(args: argparse.Namespace) -> int:
+    issues = 0
+    log("=== wf doctor: Global Harness Sync ===")
+    rules_src = (WORKFLOW_ROOT / "global" / "RULES.md").resolve()
+    for label, path in (
+        ("Claude rules", HOME / ".claude" / "CLAUDE.md"),
+        ("Codex rules", HOME / ".codex" / "AGENTS.md"),
+        ("Antigravity rules", HOME / ".gemini" / "config" / "AGENTS.md"),
+    ):
+        if path.is_symlink() and path.resolve() == rules_src:
+            log(f"  OK    {label}: {path}")
+        else:
+            log(f"  WARN  {label}: {path} not linked to {rules_src}")
+            issues += 1
+
+    # Check for leaked project-specific autoMode in global Claude settings
+    claude_settings = HOME / ".claude" / "settings.json"
+    if claude_settings.is_file():
+        raw = claude_settings.read_text(encoding="utf-8")
+        if "barista-assistant" in raw:
+            log("  WARN  ~/.claude/settings.json contains project-specific 'barista-assistant' rules (move to repo .claude/settings.local.json)")
+            issues += 1
+        if "wf-context-nudge.py" in raw:
+            log("  OK    Claude Stop context-nudge hook registered")
+        else:
+            log("  WARN  Claude Stop context-nudge hook not registered (run `wf sync-global`)")
+            issues += 1
+
+    skills = sorted(p.name for p in (WORKFLOW_ROOT / "skills").iterdir() if (p / "SKILL.md").is_file())
+    for label, sroot in (
+        ("Claude skills", HOME / ".claude" / "skills"),
+        ("Codex skills", HOME / ".codex" / "skills"),
+        ("Antigravity skills", HOME / ".gemini" / "config" / "skills"),
+    ):
+        missing = [s for s in skills if not (sroot / s).is_symlink()]
+        if not missing:
+            log(f"  OK    {label}: all {len(skills)} skills linked")
+        else:
+            log(f"  WARN  {label}: missing {len(missing)} ({', '.join(missing[:4])}...)")
+            issues += 1
+
+    if args.dir:
+        repo = Path(args.dir).expanduser().resolve()
+        log(f"\n=== wf doctor: Project Parity ({repo.name}) ===")
+        agents = repo / "AGENTS.md"
+        claude = repo / "CLAUDE.md"
+        if agents.is_file() and not agents.is_symlink() and claude.is_symlink():
+            log("  OK    AGENTS.md is canonical; CLAUDE.md is a symlink")
+        else:
+            log("  WARN  AGENTS.md should be the real file with CLAUDE.md -> AGENTS.md symlink")
+            issues += 1
+
+        for check_path, label in (
+            (repo / ".workflow.toml", ".workflow.toml manifest"),
+            (repo / "CONTRIBUTING.md", "CONTRIBUTING.md"),
+            (repo / "docs" / "architecture.md", "docs/architecture.md"),
+            (repo / "docs" / "glossary.md", "docs/glossary.md"),
+            (repo / "docs" / "specs", "docs/specs/ (visible in agent-docs-viewer)"),
+            (repo / "docs" / "api" / "README.md", "docs/api/README.md"),
+            (repo / "docs" / "testing-checklist.md", "docs/testing-checklist.md"),
+            (repo / "docs" / "README.md", "docs/README.md (agent draft)"),
+            (repo / "docs" / "CHANGELOG.md", "docs/CHANGELOG.md (agent draft)"),
+            (repo / "scripts" / "spec.py", "scripts/spec.py"),
+        ):
+            if check_path.exists():
+                log(f"  OK    {label}")
+            else:
+                log(f"  WARN  missing {label}")
+                issues += 1
+
+        if (repo / "specs").is_dir() and not (repo / "docs" / "specs").is_dir():
+            log("  WARN  root specs/ is hidden from agent-docs-viewer (move to docs/specs/)")
+            issues += 1
+        if (repo / "audit").is_dir() and not (repo / "docs" / "security").is_dir():
+            log("  WARN  root audit/ is hidden from agent-docs-viewer (move summaries to docs/security/)")
+            issues += 1
+
+        gi = repo / ".gitignore"
+        gi_text = gi.read_text(encoding="utf-8") if gi.is_file() else ""
+        if ".plans" in gi_text:
+            log("  OK    .plans/ is gitignored")
+        else:
+            log("  WARN  .plans/ is not in .gitignore")
+            issues += 1
+
+        rc, branches_out = run_git(repo, "branch", "--format=%(refname:short)")
+        if rc == 0:
+            branches = [b for b in branches_out.splitlines() if b]
+            if len(branches) > 10:
+                log(f"  WARN  {len(branches)} local git branches (consider pruning merged branches)")
+                issues += 1
+            else:
+                log(f"  OK    {len(branches)} local git branch(es)")
+
+    log(f"\nDoctor finished with {issues} warning(s).")
+    return 0
+
+
+# ---------------------------------------------------------------------------
+# Daily Briefs (~/code/briefs/docs/YYYY/MM-Month/WNN/YYYY-MM-DD.md)
+# ---------------------------------------------------------------------------
+
+
+def load_brief_state() -> dict:
+    if BRIEFS_STATE.is_file():
+        return json.loads(BRIEFS_STATE.read_text(encoding="utf-8"))
+    return {
+        "last_run": None,
+        "ignore": list(DEFAULT_BRIEF_IGNORE),
+        "repos": {},
+    }
+
+
+def save_brief_state(state: dict) -> None:
+    BRIEFS_ROOT.mkdir(parents=True, exist_ok=True)
+    BRIEFS_STATE.write_text(json.dumps(state, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+
+
+def brief_target_path(today: dt.date | None = None) -> Path:
+    d = today or dt.date.today()
+    month_dir = f"{d.month:02d}-{d.strftime('%B')}"
+    iso_week = f"W{d.isocalendar().week:02d}"
+    return BRIEFS_ROOT / "docs" / f"{d.year}" / month_dir / iso_week / f"{d.isoformat()}.md"
+
+
+def parse_iso_utc(value: str | None) -> dt.datetime:
+    if not value:
+        return dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=24)
+    return dt.datetime.fromisoformat(value.replace("Z", "+00:00"))
+
+
+def discover_changed_repos(state: dict) -> list[dict]:
+    ignore = set(state.get("ignore", DEFAULT_BRIEF_IGNORE))
+    since_dt = parse_iso_utc(state.get("last_run"))
+    since_ts = since_dt.timestamp()
+    since_iso = since_dt.strftime("%Y-%m-%dT%H:%M:%SZ")
+    saved_repos: dict = state.get("repos", {})
+
+    changed: list[dict] = []
+    if not CODE_ROOT.is_dir():
+        return changed
+
+    for entry in sorted(CODE_ROOT.iterdir()):
+        if not entry.is_dir() or entry.name.startswith(".") or entry.name in ignore:
+            continue
+        if not (entry / ".git").exists():
+            continue
+
+        rc_head, head_sha = run_git(entry, "rev-parse", "HEAD")
+        if rc_head != 0:
+            continue
+        _, branch = run_git(entry, "branch", "--show-current")
+
+        prev_sha = saved_repos.get(entry.name, {}).get("last_sha")
+        commits: list[str] = []
+        diff_stat = ""
+
+        if prev_sha and prev_sha != head_sha:
+            rc_anc, _ = run_git(entry, "merge-base", "--is-ancestor", prev_sha, head_sha)
+            if rc_anc == 0:
+                _, log_out = run_git(entry, "log", "--oneline", "-n", "20", f"{prev_sha}..{head_sha}")
+                commits = [line for line in log_out.splitlines() if line]
+                _, diff_stat = run_git(entry, "diff", "--stat", f"{prev_sha}..{head_sha}")
+            else:
+                _, log_out = run_git(entry, "log", "--oneline", "-n", "20", f"--since={since_iso}")
+                commits = [line for line in log_out.splitlines() if line]
+        elif not prev_sha:
+            _, log_out = run_git(entry, "log", "--oneline", "-n", "20", f"--since={since_iso}")
+            commits = [line for line in log_out.splitlines() if line]
+            if commits:
+                _, diff_stat = run_git(entry, "log", "--stat", "--format=%h %s", "-n", "5", f"--since={since_iso}")
+
+        # Dirty working-tree files modified after since_ts (or any staged/unstaged changes)
+        _, status_out = run_git(entry, "status", "--porcelain")
+        dirty_files: list[str] = []
+        recent_dirty = False
+        for line in status_out.splitlines():
+            if not line:
+                continue
+            rel_file = line[3:].strip().split(" -> ")[-1]
+            dirty_files.append(line)
+            fpath = entry / rel_file
+            try:
+                if fpath.exists() and fpath.stat().st_mtime > since_ts:
+                    recent_dirty = True
+            except OSError:
+                pass
+
+        # Active local plans modified since last run
+        active_plans: list[str] = []
+        plans_dir = entry / ".plans"
+        if plans_dir.is_dir():
+            for p in sorted(plans_dir.rglob("*.md")):
+                try:
+                    if p.stat().st_mtime > since_ts:
+                        active_plans.append(str(p.relative_to(entry)))
+                except OSError:
+                    pass
+
+        if commits or recent_dirty or active_plans:
+            changed.append(
+                {
+                    "name": entry.name,
+                    "path": str(entry),
+                    "branch": branch or "(detached)",
+                    "head_sha": head_sha,
+                    "prev_sha": prev_sha,
+                    "commits": commits,
+                    "diff_stat": diff_stat,
+                    "dirty_files": dirty_files[:30],
+                    "active_plans": active_plans,
+                }
+            )
+    return changed
+
+
+def init_briefs_dir() -> None:
+    BRIEFS_ROOT.mkdir(parents=True, exist_ok=True)
+    (BRIEFS_ROOT / "docs").mkdir(parents=True, exist_ok=True)
+    readme = BRIEFS_ROOT / "README.md"
+    if not readme.exists():
+        readme.write_text(
+            "# Daily Briefs\n\n"
+            "End-of-day research briefs generated across active projects under `~/code`.\n"
+            "Browse by Year -> Month -> ISO Week under `docs/`.\n",
+            encoding="utf-8",
+        )
+    if not BRIEFS_STATE.exists():
+        save_brief_state(load_brief_state())
+
+
+def cmd_brief(args: argparse.Namespace) -> int:
+    if args.init:
+        init_briefs_dir()
+        log(f"Initialized {BRIEFS_ROOT} (state: {BRIEFS_STATE})")
+        return 0
+
+    init_briefs_dir()
+    state = load_brief_state()
+
+    if args.mark_done:
+        now_iso = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        ignore = set(state.get("ignore", DEFAULT_BRIEF_IGNORE))
+        repos = state.setdefault("repos", {})
+        for entry in sorted(CODE_ROOT.iterdir()):
+            if not entry.is_dir() or entry.name.startswith(".") or entry.name in ignore:
+                continue
+            if not (entry / ".git").exists():
+                continue
+            rc, sha = run_git(entry, "rev-parse", "HEAD")
+            _, branch = run_git(entry, "branch", "--show-current")
+            if rc == 0:
+                repos[entry.name] = {"last_sha": sha, "last_branch": branch}
+        state["last_run"] = now_iso
+        save_brief_state(state)
+        log(f"Updated {BRIEFS_STATE} (last_run={now_iso}, tracked {len(repos)} repo(s)).")
+        return 0
+
+    changed = discover_changed_repos(state)
+    target = brief_target_path()
+
+    if args.context:
+        if not changed:
+            log("NO_CHANGES")
+            return 0
+        log(f"Last run: {state.get('last_run') or 'never (defaulting to last 24h)'}")
+        log(f"Target brief path: {target}")
+        log(f"Changed repos ({len(changed)}):")
+        for r in changed:
+            log(f"\n## {r['name']} (branch: {r['branch']}, head: {r['head_sha'][:8]})")
+            if r["commits"]:
+                log("Commits since last brief:")
+                for c in r["commits"]:
+                    log(f"  - {c}")
+            if r["diff_stat"]:
+                log("Diff stat:")
+                for line in r["diff_stat"].splitlines()[:20]:
+                    log(f"  {line}")
+            if r["dirty_files"]:
+                log("Working tree changes:")
+                for df in r["dirty_files"]:
+                    log(f"  {df}")
+            if r["active_plans"]:
+                log("Recently updated .plans/: " + ", ".join(r["active_plans"]))
+        return 0
+
+    if args.run:
+        if not changed:
+            log("No repos changed since last brief. Skipping run (0 tokens spent).")
+            return 0
+        target.parent.mkdir(parents=True, exist_ok=True)
+        prompt = (
+            "Follow the daily-brief skill strictly. Run `wf brief --context`, "
+            "inspect only the changed repos within the 12-file / 2-search cap, "
+            f"write a plain-language brief (under 180 lines, junior-dev readable) to {target}, "
+            "and finish by running `wf brief --mark-done`. Never edit project code."
+        )
+        if args.harness == "claude":
+            cmd = [
+                "claude",
+                "-p",
+                prompt,
+                "--max-turns",
+                str(args.max_turns),
+                "--model",
+                args.model,
+                "--allowedTools",
+                "Read,Grep,Glob,WebSearch,Write,Bash(wf brief *)",
+            ]
+        elif args.harness == "codex":
+            cmd = [
+                "codex",
+                "exec",
+                "--cd",
+                str(CODE_ROOT),
+                prompt,
+            ]
+        else:
+            sys.exit(f"Unsupported harness: {args.harness}")
+
+        log("Running: " + " ".join(cmd[:6]) + " ...")
+        proc = subprocess.run(cmd, cwd=str(CODE_ROOT), check=False)
+        return proc.returncode
+
+    sys.exit("Specify one of --init, --context, --mark-done, or --run.")
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(prog="wf", description="dev-workflow management CLI")
+    sub = parser.add_subparsers(dest="cmd", required=True)
+
+    p_sync = sub.add_parser("sync-global", help="Sync global rules, skills, and hooks to Claude/Codex/Antigravity")
+    p_sync.add_argument("--dry-run", action="store_true")
+    p_sync.add_argument("--no-hook", action="store_true", help="Skip registering the Claude Stop hook")
+    p_sync.set_defaults(func=cmd_sync_global)
+
+    p_init = sub.add_parser("init", help="Initialize a new project with the unified workflow")
+    p_init.add_argument("dir")
+    p_init.add_argument("--stack", choices=("python-react", "ts-monorepo", "node", "minimal"), default="minimal")
+    p_init.add_argument("--name")
+    p_init.add_argument("--dry-run", action="store_true")
+    p_init.set_defaults(func=cmd_init)
+
+    p_adopt = sub.add_parser("adopt", help="Non-destructively fold an existing repo into dev-workflow")
+    p_adopt.add_argument("dir")
+    p_adopt.add_argument("--dry-run", action="store_true")
+    p_adopt.set_defaults(func=cmd_adopt)
+
+    p_update = sub.add_parser("update", help="Update managed shared scripts in an adopted repo")
+    p_update.add_argument("dir")
+    p_update.add_argument("--dry-run", action="store_true")
+    p_update.set_defaults(func=cmd_update)
+
+    p_doc = sub.add_parser("doctor", help="Check global harness sync and optional project parity")
+    p_doc.add_argument("dir", nargs="?")
+    p_doc.set_defaults(func=cmd_doctor)
+
+    p_brief = sub.add_parser("brief", help="Manage cross-repo end-of-day briefs in ~/code/briefs")
+    p_brief.add_argument("--init", action="store_true", help="Create ~/code/briefs/ and state file")
+    p_brief.add_argument("--context", action="store_true", help="Print changed-repo digest since last run")
+    p_brief.add_argument("--mark-done", action="store_true", help="Record current timestamp and repo SHAs")
+    p_brief.add_argument("--run", action="store_true", help="Run bounded brief via Claude or Codex")
+    p_brief.add_argument("--harness", choices=("claude", "codex"), default="claude")
+    p_brief.add_argument("--max-turns", type=int, default=12)
+    p_brief.add_argument("--model", default="sonnet")
+    p_brief.set_defaults(func=cmd_brief)
+
+    args = parser.parse_args()
+    return args.func(args)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

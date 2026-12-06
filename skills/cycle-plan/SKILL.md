@@ -1,0 +1,35 @@
+---
+name: cycle-plan
+description: >-
+  Triage docs/backlog.md and approved specs into a Shape Up build cycle of
+  vertical PRs, written to a resumable .plans/cycle-current.md playbook.
+---
+
+# Cycle Plan
+
+Use this skill at the start of a Shape Up build cycle to plan 4–8 small,
+vertical PRs off `dev`.
+
+## Steps
+
+1. **Gather inputs.** Run `python3 scripts/spec.py list --status Approved` and
+   skim `docs/backlog.md` + `docs/roadmap.md`. Confirm the cycle goal, appetite
+   (typically 1–2 weeks), and any unapproved specs that must wait.
+2. **Slice vertically ("tracer bullets").** Break each feature into thin
+   end-to-end PRs that leave `dev` working and tested after every merge. Avoid
+   giant horizontal "all backend first, all frontend later" PRs.
+3. **Write `.plans/cycle-current.md`** using this resumable structure per PR:
+   - `### PR <N> — <Title>`
+   - `- **Status:** todo | in-progress | paused | done`
+   - `- **Branch:** <type>/<slug>` (branched off `dev`)
+   - `- **Spec:** <ID> (behaviors: ...)`
+   - `- **Model hint & /plan:** <tier> | Yes/No`
+   - `- **Files:** <exact paths>`
+   - `- **Checklist:**` small `- [ ]` steps
+   - `- **Verify:**` exact targeted test/build command
+   - `- **Resume:**` blank until work pauses (branch, last green check, next step)
+4. **Include a cycle header** recording the starting `dev` commit SHA
+   (`Cycle base SHA: <sha>`) so Cooldown `slop-audit` can diff the exact cycle,
+   plus a reminder to create/link a GitHub Milestone for the cycle.
+5. **Exit cleanly.** Print a copy-pasteable fresh-chat prompt to start PR 1
+   with `pr-implement`.

@@ -1,0 +1,30 @@
+---
+name: handoff
+description: >-
+  Checkpoint current task state to .plans/handoff.md with a copy-pasteable
+  resume prompt before clearing context, hitting usage limits, or switching
+  harnesses.
+---
+
+# Handoff
+
+Use this skill before clearing a chat, when approaching a usage limit, or when
+handing work to another harness (Claude, Codex, or Antigravity).
+
+## Steps
+
+1. **Inspect current state.** Run `git branch --show-current` and
+   `git status --short`.
+2. **Update active plan.** If `.plans/cycle-current.md` has an `in-progress`
+   PR, tick completed items, set `Status: paused`, and fill in its `Resume:`
+   line.
+3. **Write `.plans/handoff.md`** (concise, under 60 lines):
+   - **Date & Branch:** current date, branch, base commit.
+   - **Goal:** 1–2 sentences on what is being built/fixed.
+   - **Completed:** bullet list of verified changes and passing commands.
+   - **In Progress / Remaining:** exact files, line numbers, and next concrete
+     step (plus any failing test output summary).
+   - **Gotchas:** any dead ends already ruled out so the next session does not
+     repeat them.
+4. **Print a 1-line resume prompt** the user can paste into a fresh chat:
+   `Resume from .plans/handoff.md (and .plans/cycle-current.md if present). Follow AGENTS.md.`

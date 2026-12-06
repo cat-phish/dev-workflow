@@ -1,0 +1,67 @@
+# dev-workflow
+
+Central repo for my development workflow, shared agent rules, portable skills,
+project templates, and the `wf` helper CLI.
+
+This repo keeps **Claude Code**, **Codex**, and **Antigravity** aligned on the
+same rules and skills while letting new and existing projects adopt the same
+documentation and quality checks.
+
+## Layout
+
+```text
+dev-workflow/
+├── global/RULES.md        # Shared rules synced to Claude, Codex, and Antigravity
+├── hooks/                 # Claude Code hooks (context-size reminder)
+├── skills/                # 11 portable SKILL.md workflows (shared across all 3 harnesses)
+├── scripts/
+│   ├── wf.py              # CLI: sync-global, init, adopt, doctor, update, brief
+│   ├── spec.py            # Configurable spec and backlog linter/reader
+│   └── loc_ratchet.py     # Flags newly grown source files over a line-count cap
+└── templates/
+    ├── base/              # Shared docs/, AGENTS.md, CONTRIBUTING.md, hooks
+    └── stacks/            # Stack-specific pre-commit configs
+```
+
+## Quick start
+
+Put `wf` on your PATH (for example, symlink `scripts/wf.py` to `~/.local/bin/wf`
+and run `chmod +x scripts/wf.py`), then:
+
+```bash
+# Preview global harness sync (Claude, Codex, Antigravity)
+wf sync-global --dry-run
+
+# Apply global sync (rules, skills, Claude context-nudge hook)
+wf sync-global
+
+# Check global sync and a project's parity status
+wf doctor ~/code/rifferr
+
+# Initialize a brand-new project
+wf init ~/code/my-app --stack python-react
+
+# Fold an existing repo into the workflow (non-destructive)
+wf adopt ~/code/barista-assistant
+
+# Run the end-of-day cross-repo brief (skips if nothing changed since last run)
+wf brief --context
+wf brief --run --harness claude --max-turns 12 --model sonnet
+```
+
+## Workflow overview (Shape Up Cycles)
+
+1. **Shape (`L` / ambiguous `M` work):** Run `grill` to clarify open
+   decisions and record terms in `docs/glossary.md` and hard-to-reverse choices
+   in `docs/adr/`. Turn the result into a spec with `spec-author` and approve it.
+2. **Plan:** Run `cycle-plan` to break approved specs into small vertical PRs
+   inside `.plans/cycle-current.md`. Group PRs in GitHub using a Milestone.
+3. **Build:** Start a fresh chat per PR. Branch off `dev`, run `pr-implement`,
+   merge to `dev`, and delete the branch. Use `quick-fix` for small daily bugs
+   and `handoff` when switching harnesses or clearing context.
+4. **Cooldown (mandatory at cycle end):** Run `slop-audit` on the cycle diff,
+   fix high-priority issues, run `retro` to convert friction into automated
+   checks, and promote `dev -> testing -> main` with `release-promote`.
+5. **End-of-day brief:** Run `daily-brief` (or `wf brief --run`) from `~/code`.
+   It only inspects projects modified since the last run and writes a short
+   report to `~/code/briefs/docs/YYYY/MM-Month/WNN/YYYY-MM-DD.md`.

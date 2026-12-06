@@ -1,0 +1,4 @@
+__pycache__/
+*.pyc
+.plans/
+.DS_Store
