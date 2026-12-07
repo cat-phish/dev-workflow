@@ -9,25 +9,56 @@ documentation and quality checks.
 
 ## Workflow overview (Shape Up Cycles)
 
-1. **Shape (`L` / ambiguous `M` work):** Run `grill` to clarify open
-   decisions and record terms in `docs/glossary.md` and hard-to-reverse choices
-   in `docs/adr/`. Turn the result into a spec with `spec-author` and approve it.
-2. **Plan:** Run `cycle-plan` to break approved specs into small vertical PRs
-   (local scoped slices, not GitHub Pull Requests) inside
-   `.plans/cycle-current.md`.
-3. **Build:** Start a fresh chat per PR. Branch off `dev`, run `pr-implement`,
-   merge locally back into `dev`, and delete the branch. Use `quick-fix` for
-   small daily bugs and `handoff` when switching harnesses or clearing context.
-   Every stage saves its `Next chat:` recommendation to `.plans/next.md`; run
-   `wf next` in a terminal to see which model/`/plan` to open, or run the
-   `continue` skill in a fresh chat to recap where you left off and pick up
-   after your OK.
-4. **Cooldown (once at cycle end):** Run `slop-audit` on the whole cycle diff,
-   fix high-priority issues, run `retro` to convert friction into automated
-   checks, and promote `dev -> testing -> main` with `release-promote`.
-5. **End-of-day brief:** Run `daily-brief` (or `wf brief --run`) from `~/code`.
-   It only inspects projects modified since the last run and writes a short
-   report to `~/code/briefs/docs/YYYY/MM-Month/WNN/YYYY-MM-DD.md`.
+1. **Shape (`L` / ambiguous `M` work):**
+   - **`grill`:** Clarify open decisions before writing specs or code. You can
+     paste a mixed checklist of bugs and rough ideas (for example from Org-mode)
+     straight into `grill`—it sorts `quick-fix` bugs from feature clusters
+     first, parks deferred items in `docs/backlog.md` (or `BACKLOG.md`), and
+     interviews one focused feature or cluster at a time. Records agreed terms
+     in `docs/glossary.md` and hard-to-reverse choices in `docs/adr/`.
+   - **`spec-author`:** Turn the settled decisions into a structured spec under
+     `docs/specs/` with numbered behavior IDs and acceptance checks, then review
+     and mark it `Approved`.
+2. **Plan (only when starting a cycle):**
+   - **`cycle-plan`:** Break approved specs into 3–8 small vertical PRs (local
+     scoped slices, not GitHub Pull Requests) inside `.plans/cycle-current.md`.
+     Only run when explicitly starting a cycle—never after standalone fixes or
+     daily-brief follow-ups.
+3. **Build & Daily Fixes:**
+   - **`pr-implement`:** Start a fresh chat per PR. Branch off `dev`, implement
+     with tests, merge locally back into `dev`, and delete the branch.
+   - **`quick-fix`:** Fast-track lane for small bugs, CSS tweaks, and
+     daily-brief follow-ups without cycle ceremony—reproduce with a failing
+     test, apply a minimal fix, commit to `dev`, and stop cleanly (no
+     `.plans/cycle-current.md`).
+   - **`handoff`:** Checkpoint current state to `.plans/handoff.md` when pausing
+     mid-task, clearing context, or switching harnesses.
+   - **`wf next` & `continue`:** Active multi-step stages save their
+     `Next chat:` recommendation to `.plans/next.md`. Run `wf next` (or
+     `wf next --all`) in a terminal to see which model and `/plan` flag to use
+     (0 tokens), or run `continue` in a fresh chat to recap and resume after
+     your OK. Standalone fixes delete `.plans/next.md` when finished.
+4. **Cooldown (once at cycle end):**
+   - **`slop-audit`:** Review the full cycle diff (`<base>..HEAD`) for
+     duplication, regressions, weak tests, and doc drift; fix high-priority
+     findings via `quick-fix`.
+   - **`security-audit`:** Optional defensive review of a trust boundary or fix
+     diff (keeps unfixed findings in gitignored `.plans/security/`).
+   - **`retro`:** Turn recurring agent friction or mistakes into automated
+     checks first, skill updates second, and rules last.
+   - **`release-promote`:** Run local manual smoke tests, update
+     `docs/testing-checklist.md`, and promote `dev -> testing -> main` (or
+     `dev -> main` for repos without a `testing` branch).
+5. **End-of-Day Brief & Morning Triage:**
+   - **`daily-brief` (or `wf brief --run`):** Runs from `~/code`, inspects only
+     projects modified since the last run, and writes a plain-language report to
+     `~/code/briefs/docs/YYYY/MM-Month/WNN/YYYY-MM-DD.md`. Automatically
+     surfaces global `wf doctor` warnings only when global drift exists (0 extra
+     tokens when clean).
+   - **Morning triage:** Fold active-PR traps into your `pr-implement` prompt,
+     paste the brief's `quick-fix` prompts for small bugs (each stops cleanly
+     without starting a cycle), park open design questions in the backlog, and
+     run `wf next --all` to start your main work.
 
 ## Model & Reasoning Guide
 
@@ -43,9 +74,9 @@ and `slop-audit`), and step down for routine implementation and mechanical work:
 | **`pr-implement`** *(normal)* | **Sonnet (High)** or **Gemini Neon (Medium/High)** | No | Standard API + React/TS features and scoped bug fixes |
 | **`pr-implement`** *(cleanup)* | **GPT / Codex (Medium)** or **Gemini Hydrogen / lightweight** | No | Dead-code removal, test dedup, mechanical refactors, doc/spec sync |
 | **`quick-fix`** | **Sonnet (Medium/High)** or **GPT / Codex (Medium)** | No | Fast root-cause + test + minimal fix (lighter tier for 1-liners) |
-| **`slop-audit`** | **Opus (High)** or **Gemini Carbon (High)** | No | Prefer a different model family than the one that wrote most of the cycle's PRs |
+| **`slop-audit` / `security-audit`** | **Opus (High)** or **Gemini Carbon (High)** | No | Prefer a different model family than the one that wrote most of the cycle's PRs |
 | **`retro`** | **Sonnet (Medium)** | No | Turns recurring friction into automated checks and skill updates |
-| **`release-promote` / `handoff` / `daily-brief`** | **Sonnet (Low/Medium)** or **Gemini Hydrogen / lightweight** | No | Mechanical git, checklist, and summary tasks |
+| **`release-promote` / `handoff` / `continue` / `daily-brief`** | **Sonnet (Low/Medium)** or **Gemini Hydrogen / lightweight** | No | Mechanical git, checklist, bookmark, and summary tasks |
 
 ## Layout
 
@@ -58,9 +89,10 @@ dev-workflow/
 │   ├── wf.py              # CLI: sync-global, init, adopt, doctor, update, next, brief
 │   ├── spec.py            # Configurable spec and backlog linter/reader
 │   └── loc_ratchet.py     # Flags newly grown source files over a line-count cap
-└── templates/
-    ├── base/              # Shared docs/, AGENTS.md, CONTRIBUTING.md, hooks
-    └── stacks/            # Stack-specific pre-commit configs
+├── templates/
+│   ├── base/              # Shared docs/, AGENTS.md, CONTRIBUTING.md, hooks
+│   └── stacks/            # Stack-specific pre-commit configs
+└── tests/                 # Unit tests for wf CLI, harness defaults, and doctor checks
 ```
 
 ## Quick start
@@ -72,7 +104,7 @@ and run `chmod +x scripts/wf.py`), then:
 # Preview global harness sync (Claude, Codex, Antigravity)
 wf sync-global --dry-run
 
-# Apply global sync (rules, skills, Claude context-nudge hook)
+# Apply global sync (rules, skills, Claude hook, Codex & Antigravity defaults)
 wf sync-global
 
 # Check global sync and a project's parity status
@@ -93,6 +125,25 @@ wf brief --context
 wf brief --run --dry-run --min-idle-minutes 45
 wf brief --run --harness claude --max-turns 12 --model sonnet
 ```
+
+## Harness Defaults & Guardrails
+
+`wf sync-global` keeps global rules, skills, and safe-autonomy defaults aligned
+across all three harnesses (without overwriting intentional custom overrides),
+and `wf doctor` verifies them:
+
+- **Claude Code (`~/.claude/settings.json`):** Registers the Stop context-nudge
+  hook and checks that global `autoMode.environment` is not locked to a single
+  repo (`wf doctor <repo>` also flags inert project-level `autoMode` blocks,
+  which Claude Code ignores).
+- **Codex (`~/.codex/config.toml`):** Sets `approval_policy = "on-request"` and
+  `approvals_reviewer = "auto_review"` at the root level so sandbox-boundary
+  requests route through Codex's Auto-review agent.
+- **Antigravity CLI (`~/.gemini/antigravity-cli/settings.json`):** Sets
+  `agentMode = "auto"`, `enableTerminalSandbox = true`,
+  `toolPermission = "proceed-in-sandbox"`, `allowNonWorkspaceAccess = false`,
+  and global `permissions.deny` guardrails (`rm -rf`, `sudo`, force-push, and
+  credential paths `~/.ssh`, `~/.aws`, `~/.gnupg`, `~/.git-credentials`).
 
 ## Third-Party Plugins (Ponytail & Caveman)
 
