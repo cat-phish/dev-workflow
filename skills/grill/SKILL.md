@@ -32,4 +32,5 @@ concept, or architectural change. Skip it for small bug fixes (`quick-fix`).
      architectural or domain choices (skip ADRs for routine UI/feature details).
 5. **Stop before coding.** Summarize the settled decisions in 5–8 bullets and
    print a `Next chat:` line (`Sonnet (High)` or `Gemini Neon (Medium/High)` |
-   `/plan: No`) above a one-line prompt for a fresh chat to run `spec-author`.
+   `/plan: No`) above a harness-neutral one-line prompt (`Use the spec-author
+   skill ...`, no `/<skill>` or `$<skill>` prefix) for a fresh chat.

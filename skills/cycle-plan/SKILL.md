@@ -33,10 +33,11 @@ vertical PRs off `dev`.
    Note that each `PR <N>` item is a local scoped slice merged into `dev`, not
    a separate GitHub Pull Request.
 5. **Exit cleanly.** Print PR 1's `Model hint & /plan` line right above a
-   copy-pasteable fresh-chat prompt to start PR 1 with `pr-implement`:
+   harness-neutral copy-pasteable fresh-chat prompt (no `/<skill>` or `$<skill>`
+   prefix):
    ```text
    Next chat: <Model (Effort)> (alt: <Alt>) | /plan: Yes/No
-   <one-line prompt to start PR 1 with pr-implement>
+   Use the pr-implement skill on PR 1 (<Title>) from .plans/cycle-current.md.
    ```
 
 ## Model & Reasoning Guide

@@ -31,5 +31,6 @@ before implementation starts.
 5. **Validate.** Run `python3 scripts/spec.py lint` and fix any format errors.
 6. **Exit cleanly.** List the open questions (if any), ask the user to review
    and approve the spec, and print a `Next chat:` line (`Sonnet (High)` or
-   `Gemini Neon (Medium/High)` | `/plan: No`) above a one-line prompt for a fresh
-   chat to run `cycle-plan` or `pr-implement` once approved.
+   `Gemini Neon (Medium/High)` | `/plan: No`) above a harness-neutral one-line
+   prompt (`Use the cycle-plan skill ...` or `Use the pr-implement skill ...`,
+   no `/<skill>` or `$<skill>` prefix) for a fresh chat once approved.

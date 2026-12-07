@@ -46,8 +46,10 @@ Execute **one scoped task ("PR") only** per chat session so context stays small 
    feature branch (unless the user asked to keep the branch open for review).
    Mark the item `done`, clear `Resume:`, and print the next item's
    `Model hint & /plan` from `.plans/cycle-current.md` (or `slop-audit` if all
-   PRs are done) right above a one-line prompt to start it in a **fresh chat**:
+   PRs are done) right above a harness-neutral one-line prompt (no `/<skill>`
+   or `$<skill>` prefix) to start it in a **fresh chat**:
    ```text
    Next chat: <Model (Effort)> (alt: <Alt>) | /plan: Yes/No
-   <one-line prompt to start the next PR with pr-implement, or slop-audit>
+   Use the pr-implement skill on PR <N> (<Title>) from .plans/cycle-current.md.
    ```
+   *(If all PRs are done, use: `Use the slop-audit skill on the current cycle in .plans/cycle-current.md.`)*
