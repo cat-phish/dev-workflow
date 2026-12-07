@@ -38,6 +38,10 @@ BRIEFS_ROOT = Path(os.environ.get("WF_BRIEFS_ROOT", str(CODE_ROOT / "briefs"))).
 BRIEFS_STATE = BRIEFS_ROOT / ".state.json"
 
 DEFAULT_BRIEF_IGNORE = ["briefs", "dev-workflow"]
+CODEX_APPROVAL_DEFAULTS = {
+    "approval_policy": "on-request",
+    "approvals_reviewer": "auto_review",
+}
 PONYTAIL_SKILLS = [
     "ponytail",
     "ponytail-audit",
@@ -122,6 +126,61 @@ def sync_claude_stop_hook(hook_path: Path, dry_run: bool) -> str:
     if not dry_run:
         settings_path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
     return f"  update  Registered Claude Stop hook in {settings_path}"
+
+
+def sync_codex_approval_defaults(config_path: Path, dry_run: bool) -> str:
+    """Ensure Codex approval defaults exist at top level of config.toml without clobbering overrides."""
+    if not config_path.is_file():
+        lines = [f'{k} = "{v}"\n' for k, v in CODEX_APPROVAL_DEFAULTS.items()]
+        content = "".join(lines)
+        if not dry_run:
+            config_path.parent.mkdir(parents=True, exist_ok=True)
+            config_path.write_text(content, encoding="utf-8")
+        summary = ", ".join(f'{k}="{v}"' for k, v in CODEX_APPROVAL_DEFAULTS.items())
+        return f"  create  {config_path} ({summary})"
+
+    raw = config_path.read_text(encoding="utf-8")
+    try:
+        parsed = tomllib.loads(raw)
+    except tomllib.TOMLDecodeError as exc:
+        return f"  skip    {config_path} has invalid TOML ({exc})"
+
+    missing = {k: v for k, v in CODEX_APPROVAL_DEFAULTS.items() if k not in parsed}
+    custom = {k: parsed[k] for k, v in CODEX_APPROVAL_DEFAULTS.items() if k in parsed and parsed[k] != v}
+
+    if not missing:
+        if custom:
+            kept = ", ".join(f"{k}={v!r}" for k, v in custom.items())
+            return f"  keep    {config_path} has custom Codex approval setting(s): {kept}"
+        return f"  ok      Codex approval defaults already set in {config_path}"
+
+    lines = raw.splitlines(keepends=True)
+    first_table_idx = next((i for i, line in enumerate(lines) if re.match(r"^\s*\[", line)), None)
+    insert_lines = [f'{k} = "{v}"\n' for k, v in missing.items()]
+
+    if first_table_idx is not None:
+        insert_idx = first_table_idx
+        while insert_idx > 0 and lines[insert_idx - 1].strip() == "":
+            insert_idx -= 1
+        if insert_idx > 0 and not lines[insert_idx - 1].endswith("\n"):
+            lines[insert_idx - 1] += "\n"
+        updated = "".join(lines[:insert_idx] + insert_lines + lines[insert_idx:])
+    else:
+        prefix = raw
+        if prefix and not prefix.endswith("\n"):
+            prefix += "\n"
+        updated = prefix + "".join(insert_lines)
+
+    # Sanity-check generated TOML before writing.
+    tomllib.loads(updated)
+    if not dry_run:
+        config_path.write_text(updated, encoding="utf-8")
+
+    added = ", ".join(f'{k}="{v}"' for k, v in missing.items())
+    if custom:
+        kept = ", ".join(f"{k}={v!r}" for k, v in custom.items())
+        return f"  update  Set Codex approval defaults in {config_path} ({added}; kept {kept})"
+    return f"  update  Set Codex approval defaults in {config_path} ({added})"
 
 
 def resolve_plugin_install(
@@ -244,6 +303,9 @@ def cmd_sync_global(args: argparse.Namespace) -> int:
             log("  " + ensure_symlink(src, root / "caveman", dry).strip())
     else:
         log("  skip    caveman not installed (run: claude plugin install caveman@caveman --scope user)")
+
+    log("\n[6] Codex Approval Defaults (~/.codex/config.toml):")
+    log(sync_codex_approval_defaults(HOME / ".codex" / "config.toml", dry))
 
     log("\nDone." if not dry else "\nDry run complete (no files changed). Run without --dry-run to apply.")
     return 0
@@ -454,6 +516,32 @@ def cmd_doctor(args: argparse.Namespace) -> int:
         else:
             log("  WARN  Claude Stop context-nudge hook not registered (run `wf sync-global`)")
             issues += 1
+
+    codex_config = HOME / ".codex" / "config.toml"
+    if codex_config.is_file():
+        try:
+            codex_data = tomllib.loads(codex_config.read_text(encoding="utf-8"))
+        except tomllib.TOMLDecodeError as exc:
+            log(f"  WARN  {codex_config} has invalid TOML ({exc})")
+            issues += 1
+        else:
+            missing_codex = [k for k in CODEX_APPROVAL_DEFAULTS if k not in codex_data]
+            if not missing_codex:
+                if all(codex_data.get(k) == v for k, v in CODEX_APPROVAL_DEFAULTS.items()):
+                    summary = ", ".join(f'{k}="{v}"' for k, v in CODEX_APPROVAL_DEFAULTS.items())
+                    log(f"  OK    Codex approval defaults ({summary})")
+                else:
+                    current = ", ".join(f"{k}={codex_data.get(k)!r}" for k in CODEX_APPROVAL_DEFAULTS)
+                    log(f"  OK    Codex approval config (custom: {current})")
+            else:
+                log(
+                    f"  WARN  Codex approval defaults missing in {codex_config}: "
+                    f"{', '.join(missing_codex)} (run `wf sync-global`)"
+                )
+                issues += 1
+    else:
+        log(f"  WARN  {codex_config} not found (run `wf sync-global` to set Codex approval defaults)")
+        issues += 1
 
     skills = sorted(p.name for p in (WORKFLOW_ROOT / "skills").iterdir() if (p / "SKILL.md").is_file())
     for label, sroot in (
