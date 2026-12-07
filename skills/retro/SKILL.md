@@ -45,4 +45,5 @@ not spin up a new spec or micro-cycle before the current cycle is wrapped up.
 5. **Close the cycle & clean up:** Confirm every accepted follow-up and audit
    deferral is in the backlog, `docs/adr/`, or `docs/security/`, then archive
    or clear completed files in `.plans/`. Print a `Next chat:` prompt for
-   `release-promote` (or stop here if no release is needed).
+   `release-promote` (which runs a brief local manual smoke test before
+   promoting to `testing` or `main`), or stop here if no release is needed.
