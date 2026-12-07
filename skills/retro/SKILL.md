@@ -8,8 +8,9 @@ description: >-
 
 # Cycle Retro
 
-Run this at the end of Cooldown (10 minutes max) to stop repeated agent failure
-modes from recurring next cycle.
+Run this once at the end of Cooldown (10 minutes max) to stop repeated agent
+failure modes from recurring next cycle. `retro` **closes** the cycle—it must
+not spin up a new spec or micro-cycle before the current cycle is wrapped up.
 
 ## Strict Fix Priority (Follow in Order)
 1. **Structural / Automated Guardrail (Best):** Fix the root cause with a
@@ -26,12 +27,22 @@ modes from recurring next cycle.
 
 1. **Gather signals.** Review the recent `.plans/audits/*.md` report, git log
    of fixup/revert commits in the cycle, and any friction the user mentions.
+   Verify that every deferred item from the audit was actually copied into the
+   project backlog (`docs/backlog.md` or `.workflow.toml`'s `specs.backlog`) so
+   nothing is lost during cleanup.
 2. **List top 3–5 friction points** (what happened, root cause, and which
    priority tier 1/2/3 fixes it).
 3. **Check `AGENTS.md` health:** Flag any rule that is now enforced by code or
    tests and can be deleted.
-4. **Propose concrete changes** (either small edits in this repo or follow-up
-   edits in `~/code/dev-workflow`) and ask the user which ones to apply now.
-5. **Cleanup reminder:** Remind the user to clear or archive completed files in
-   `.plans/` once durable items are in `docs/backlog.md`, `docs/adr/`, or
-   `docs/security/`.
+4. **Separate immediate guardrails from future product work:**
+   - **Apply now (optional):** Small workflow/guardrail edits (linter rule,
+     `AGENTS.md` trim, or follow-up edits in `~/code/dev-workflow`).
+   - **Record in backlog (do not start a new cycle):** Any product follow-up,
+     refactor, or non-trivial test/behavior addition goes into the project
+     backlog for a future cycle. Never launch `spec-author` or `cycle-plan`
+     from `retro`.
+   Ask the user which immediate edits to apply now.
+5. **Close the cycle & clean up:** Confirm every accepted follow-up and audit
+   deferral is in the backlog, `docs/adr/`, or `docs/security/`, then archive
+   or clear completed files in `.plans/`. Print a `Next chat:` prompt for
+   `release-promote` (or stop here if no release is needed).

@@ -7,8 +7,10 @@ description: >-
 
 # Cycle Plan
 
-Use this skill at the start of a Shape Up build cycle to plan 4–8 small,
-vertical PRs off `dev`.
+Use this skill at the start of a Shape Up build cycle to plan 3–8 small,
+vertical PRs off `dev`. Do **not** create a 1-PR `cycle-current.md` for a
+Cooldown cleanup, retro follow-up, or localized fix—route those to `quick-fix`,
+or record them in the backlog for the next full cycle.
 
 ## Steps
 

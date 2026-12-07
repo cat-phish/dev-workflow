@@ -7,8 +7,10 @@ description: >-
 
 # Slop Audit (Cooldown Gate)
 
-Run this in a fresh chat at the end of every build cycle. Stay **read-only**
-against source code—report findings first so fixes land in clean, scoped PRs.
+Run this **once** in a fresh chat at the end of a build cycle. Stay **read-only**
+against source code—report findings first so fixes land cleanly. Cooldown is a
+single pass: Cooldown cleanup fixes use `quick-fix` and must **never** create a
+new `.plans/cycle-current.md`, a new feature spec, or a second `slop-audit`.
 
 ## Steps
 
@@ -39,7 +41,15 @@ against source code—report findings first so fixes land in clean, scoped PRs.
      `.env.example`, `docker-compose*.yml`, or `docs/README.md` / `docs/CHANGELOG.md`.
 4. **Write `.plans/audits/YYYY-MM-DD-cycle-audit.md`** in plain language:
    - Ranked table (`Critical / High / Medium / Low`) with exact `file:line`.
-   - Separate **Fix now (Cooldown PR)** vs **Defer to `docs/backlog.md`**.
-   - Ready-to-paste `B-NNN [debt]` lines for deferred items.
-5. **Exit cleanly.** Print a fresh-chat prompt to implement the Cooldown cleanup
-   PR or run `retro`.
+     Calibrate severity against the project's actual runtime and deployment
+     boundary—do not rank theoretical edge cases on unsupported/uninstalled
+     versions or unreachable paths as `High` / `Fix now`; defer them as `Low`.
+   - Separate **Fix now (Cooldown PR)** vs **Defer to backlog** (`docs/backlog.md`
+     or the backlog path in `.workflow.toml`).
+   - Ready-to-paste backlog lines for deferred items so they are not lost when
+     `.plans/` is cleaned up.
+5. **Exit cleanly.** Print a fresh-chat `Next chat:` prompt (with model hint):
+   - If there are `Fix now` items: use `quick-fix` to land the single Cooldown
+     cleanup PR and copy deferred items into the backlog, then proceed straight
+     to `retro` (do not run a second `slop-audit`).
+   - If there are no `Fix now` items: proceed straight to `retro`.

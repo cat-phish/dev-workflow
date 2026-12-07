@@ -8,9 +8,12 @@ description: >-
 
 # Quick Fix
 
-Use this skill for localized bugs or annoyances noticed while using the app
-(< 1 hour, 1–3 files). If the fix changes a documented `BEHAVIOR-ID` or expands
-into a multi-file redesign, stop and switch to `spec-author` instead.
+Use this skill for localized bugs, Cooldown cleanup PRs, or small follow-ups
+(< 1 hour, 1–3 code files). Small targeted edits to an existing spec, ADR, or
+threshold (such as tightening a validation rule or minimum version) stay in
+`quick-fix`—update the existing spec/ADR in the same commit instead of creating
+a new spec or cycle plan. Switch to `spec-author` only for genuinely new
+features or multi-file redesigns.
 
 ## Steps
 
@@ -34,3 +37,6 @@ into a multi-file redesign, stop and switch to `spec-author` instead.
    immediately, add one unticked QA item to `docs/testing-checklist.md`. Commit
    cleanly (user identity only). If you used a local branch, merge it locally
    back into `dev` and delete the branch once green—do not open a GitHub PR.
+   Do **not** create `.plans/cycle-current.md` or schedule a `slop-audit` after
+   a `quick-fix` (for a Cooldown cleanup PR, print a `Next chat:` prompt for
+   `retro`).

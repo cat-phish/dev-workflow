@@ -54,4 +54,4 @@ Execute **one scoped task ("PR") only** per chat session so context stays small 
    Next chat: <Model (Effort)> (alt: <Alt>) | /plan: Yes/No
    Use the pr-implement skill on PR <N> (<Title>) from .plans/cycle-current.md.
    ```
-   *(If all PRs are done, use: `Use the slop-audit skill on the current cycle in .plans/cycle-current.md.`)*
+   *(If all PRs in a multi-PR build cycle are done, use: `Use the slop-audit skill on the current cycle in .plans/cycle-current.md.` Do not re-run `slop-audit` for a Cooldown cleanup or single-PR follow-up—go straight to `retro` or `release-promote`.)*
