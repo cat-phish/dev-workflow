@@ -42,6 +42,13 @@ CODEX_APPROVAL_DEFAULTS = {
     "approval_policy": "on-request",
     "approvals_reviewer": "auto_review",
 }
+ANTIGRAVITY_SETTINGS_SCHEMA = "https://antigravity.google/schemas/v1/settings.json"
+ANTIGRAVITY_SCALAR_DEFAULTS = {
+    "agentMode": "auto",
+    "enableTerminalSandbox": True,
+    "toolPermission": "proceed-in-sandbox",
+    "allowNonWorkspaceAccess": False,
+}
 PONYTAIL_SKILLS = [
     "ponytail",
     "ponytail-audit",
@@ -183,6 +190,108 @@ def sync_codex_approval_defaults(config_path: Path, dry_run: bool) -> str:
     return f"  update  Set Codex approval defaults in {config_path} ({added})"
 
 
+def antigravity_default_deny_rules(home: Path) -> list[str]:
+    return [
+        "command(rm -rf)",
+        "command(sudo)",
+        "command(git push --force)",
+        "command(git push -f)",
+        f"read_file({(home / '.ssh').as_posix()})",
+        f"read_file({(home / '.aws').as_posix()})",
+        f"read_file({(home / '.gnupg').as_posix()})",
+        f"read_file({(home / '.git-credentials').as_posix()})",
+    ]
+
+
+def sync_antigravity_defaults(settings_path: Path, home: Path, dry_run: bool) -> str:
+    """Ensure Antigravity CLI defaults and deny guardrails exist in settings.json without clobbering overrides."""
+    default_denies = antigravity_default_deny_rules(home)
+
+    if not settings_path.is_file():
+        payload = {
+            "$schema": ANTIGRAVITY_SETTINGS_SCHEMA,
+            **ANTIGRAVITY_SCALAR_DEFAULTS,
+            "permissions": {
+                "deny": list(default_denies),
+            },
+        }
+        if not dry_run:
+            settings_path.parent.mkdir(parents=True, exist_ok=True)
+            settings_path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+        return (
+            f"  create  {settings_path} "
+            f'(agentMode="auto", sandbox on, {len(default_denies)} deny guardrails)'
+        )
+
+    try:
+        data = json.loads(settings_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        return f"  skip    {settings_path} has invalid JSON ({exc})"
+
+    if not isinstance(data, dict):
+        return f"  skip    {settings_path} root must be a JSON object"
+
+    changed = False
+    added_scalars: dict[str, object] = {}
+    custom_scalars: dict[str, object] = {}
+    added_denies: list[str] = []
+
+    if "$schema" not in data:
+        data["$schema"] = ANTIGRAVITY_SETTINGS_SCHEMA
+        changed = True
+
+    for key, default_val in ANTIGRAVITY_SCALAR_DEFAULTS.items():
+        if key not in data:
+            data[key] = default_val
+            added_scalars[key] = default_val
+            changed = True
+        elif data[key] != default_val:
+            custom_scalars[key] = data[key]
+
+    perms = data.get("permissions")
+    if perms is None:
+        perms = {}
+        data["permissions"] = perms
+        changed = True
+    if not isinstance(perms, dict):
+        return f"  skip    {settings_path} has non-object 'permissions' field"
+
+    deny_list = perms.get("deny")
+    if deny_list is None:
+        deny_list = []
+        perms["deny"] = deny_list
+        changed = True
+    if not isinstance(deny_list, list):
+        return f"  skip    {settings_path} has non-list 'permissions.deny' field"
+
+    for rule in default_denies:
+        if rule not in deny_list:
+            deny_list.append(rule)
+            added_denies.append(rule)
+            changed = True
+
+    if not changed:
+        if custom_scalars:
+            kept = ", ".join(f"{k}={v!r}" for k, v in custom_scalars.items())
+            return f"  keep    {settings_path} has custom Antigravity setting(s): {kept}"
+        return f"  ok      Antigravity defaults and deny guardrails already set in {settings_path}"
+
+    if not dry_run:
+        settings_path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+
+    parts: list[str] = []
+    if added_scalars:
+        parts.append(", ".join(f"{k}={v!r}" for k, v in added_scalars.items()))
+    if added_denies:
+        parts.append(f"+{len(added_denies)} deny rule(s)")
+    if not parts:
+        parts.append("added $schema")
+    if custom_scalars:
+        kept = ", ".join(f"{k}={v!r}" for k, v in custom_scalars.items())
+        parts.append(f"kept {kept}")
+    return f"  update  Updated Antigravity defaults in {settings_path} ({'; '.join(parts)})"
+
+
 def resolve_plugin_install(
     plugin_key: str,
     fallback_cache_dir: Path | None = None,
@@ -306,6 +415,9 @@ def cmd_sync_global(args: argparse.Namespace) -> int:
 
     log("\n[6] Codex Approval Defaults (~/.codex/config.toml):")
     log(sync_codex_approval_defaults(HOME / ".codex" / "config.toml", dry))
+
+    log("\n[7] Antigravity Defaults & Guardrails (~/.gemini/antigravity-cli/settings.json):")
+    log(sync_antigravity_defaults(HOME / ".gemini" / "antigravity-cli" / "settings.json", HOME, dry))
 
     log("\nDone." if not dry else "\nDry run complete (no files changed). Run without --dry-run to apply.")
     return 0
@@ -541,6 +653,50 @@ def cmd_doctor(args: argparse.Namespace) -> int:
                 issues += 1
     else:
         log(f"  WARN  {codex_config} not found (run `wf sync-global` to set Codex approval defaults)")
+        issues += 1
+
+    agy_settings = HOME / ".gemini" / "antigravity-cli" / "settings.json"
+    if agy_settings.is_file():
+        try:
+            agy_data = json.loads(agy_settings.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as exc:
+            log(f"  WARN  {agy_settings} has invalid JSON ({exc})")
+            issues += 1
+        else:
+            if not isinstance(agy_data, dict):
+                log(f"  WARN  {agy_settings} root must be a JSON object")
+                issues += 1
+            else:
+                missing_agy = [k for k in ANTIGRAVITY_SCALAR_DEFAULTS if k not in agy_data]
+                perms = agy_data.get("permissions")
+                deny_list = perms.get("deny", []) if isinstance(perms, dict) else []
+                if not isinstance(deny_list, list):
+                    deny_list = []
+                default_denies = antigravity_default_deny_rules(HOME)
+                missing_denies = [r for r in default_denies if r not in deny_list]
+
+                if not missing_agy and not missing_denies:
+                    if all(agy_data.get(k) == v for k, v in ANTIGRAVITY_SCALAR_DEFAULTS.items()):
+                        log(
+                            f'  OK    Antigravity defaults (agentMode="auto", sandbox on, '
+                            f"{len(deny_list)} deny guardrail(s))"
+                        )
+                    else:
+                        current = ", ".join(f"{k}={agy_data.get(k)!r}" for k in ANTIGRAVITY_SCALAR_DEFAULTS)
+                        log(f"  OK    Antigravity config (custom: {current}; {len(deny_list)} deny guardrail(s))")
+                else:
+                    gaps: list[str] = []
+                    if missing_agy:
+                        gaps.append(f"keys: {', '.join(missing_agy)}")
+                    if missing_denies:
+                        gaps.append(f"{len(missing_denies)} deny guardrail(s)")
+                    log(
+                        f"  WARN  Antigravity defaults/guardrails missing in {agy_settings} "
+                        f"({'; '.join(gaps)}; run `wf sync-global`)"
+                    )
+                    issues += 1
+    else:
+        log(f"  WARN  {agy_settings} not found (run `wf sync-global` to set Antigravity defaults & guardrails)")
         issues += 1
 
     skills = sorted(p.name for p in (WORKFLOW_ROOT / "skills").iterdir() if (p / "SKILL.md").is_file())
