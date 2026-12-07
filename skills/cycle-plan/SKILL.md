@@ -23,7 +23,7 @@ vertical PRs off `dev`.
    - `- **Status:** todo | in-progress | paused | done`
    - `- **Branch:** <type>/<slug>` (branched off `dev`)
    - `- **Spec:** <ID> (behaviors: ...)`
-   - `- **Model hint & /plan:** <tier> | Yes/No`
+   - `- **Model hint & /plan:** <Model (Effort)> *(alt: ...)* | Yes/No` (pick from the routing guide below)
    - `- **Files:** <exact paths>`
    - `- **Checklist:**` small `- [ ]` steps
    - `- **Verify:**` exact targeted test/build command
@@ -33,4 +33,20 @@ vertical PRs off `dev`.
    Note that each `PR <N>` item is a local scoped slice merged into `dev`, not
    a separate GitHub Pull Request.
 5. **Exit cleanly.** Print a copy-pasteable fresh-chat prompt to start PR 1
-   with `pr-implement`.
+   with `pr-implement` (including the recommended model and reasoning level).
+
+## Model & Reasoning Guide
+
+Assign each PR a concrete model, reasoning effort, and `/plan` flag based on risk and scope:
+
+| Work Type | Recommended Model & Effort | `/plan` | Examples |
+|---|---|---|---|
+| **Hard / risky PR** | **Opus (High)** *(alt: Gemini Pro High for heavy backend/SQL/async)* | **Yes** | Concurrency, transactions, security boundaries, multi-file refactors |
+| **Normal vertical PR** | **Sonnet (High)** *(alt: Gemini Pro Medium)* | No | Standard API + React/TS features, scoped bug fixes, integrations |
+| **Cleanup / boilerplate PR** | **GPT / Codex (Medium)** *(alt: Flash / lightweight)* | No | Dead-code removal, test dedup, mechanical refactors, doc/spec sync |
+
+For surrounding cycle stages (include as a short reminder in the cycle header if helpful):
+- **`grill`:** Opus (High) or Gemini Pro (High)
+- **`spec-author` / `cycle-plan`:** Sonnet (High) or Gemini Pro (Medium/High)
+- **`slop-audit` (Cooldown):** Opus (High) or Gemini Pro (High) — prefer a different model family than the one that authored most of the cycle's PRs
+- **`retro` / `release-promote` / `handoff`:** Sonnet (Low/Medium) or Flash / lightweight
