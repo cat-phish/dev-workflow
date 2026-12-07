@@ -39,7 +39,10 @@ against project repos and strictly bounded to protect subscription usage.
    - **Per-Project Findings** (what moved, 1–2 concrete observations or risks,
      and small options table if a decision is needed)
    - **Suggested Next Moves** (small 1–3 step sketch for tomorrow; label any
-     item that should go through `grill` vs `quick-fix`)
+     item that should go through `grill` vs `quick-fix` vs an existing
+     `pr-implement` PR. For every `quick-fix` item, include a copy-pasteable
+     one-line prompt starting with `Use the quick-fix skill to ... — stop when
+     done, do not start a new cycle or touch unrelated backlog items.`)
    - **Workflow Hygiene** *(only include if `wf brief --context` reported a
      `Global wf doctor warnings` section; omit completely when clean)* — list
      each warning and its suggested fix (usually `wf sync-global`).
