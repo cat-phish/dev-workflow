@@ -601,6 +601,25 @@ def cmd_update(args: argparse.Namespace) -> int:
     return 0
 
 
+def check_claude_global_automode(data: dict) -> str | None:
+    """Return a warning if global Claude autoMode.environment looks locked to a single repo."""
+    auto_mode = data.get("autoMode")
+    if not isinstance(auto_mode, dict):
+        return None
+    env = auto_mode.get("environment")
+    if not isinstance(env, list):
+        return None
+    env_text = "\n".join(str(item) for item in env)
+    if re.search(r"\*\*Trusted repo\*\*:", env_text) or re.search(
+        r"The trusted repo \([^)]+\) and its origin remote only", env_text, flags=re.IGNORECASE
+    ):
+        return (
+            "~/.claude/settings.json autoMode.environment appears locked to a single repo "
+            "(generalize it in ~/.claude/settings.json; Claude ignores autoMode in project .claude/settings*.json)"
+        )
+    return None
+
+
 def cmd_doctor(args: argparse.Namespace) -> int:
     issues = 0
     log("=== wf doctor: Global Harness Sync ===")
@@ -616,13 +635,23 @@ def cmd_doctor(args: argparse.Namespace) -> int:
             log(f"  WARN  {label}: {path} not linked to {rules_src}")
             issues += 1
 
-    # Check for leaked project-specific autoMode in global Claude settings
+    # Check global Claude settings (autoMode scope + Stop hook)
     claude_settings = HOME / ".claude" / "settings.json"
     if claude_settings.is_file():
         raw = claude_settings.read_text(encoding="utf-8")
-        if "barista-assistant" in raw:
-            log("  WARN  ~/.claude/settings.json contains project-specific 'barista-assistant' rules (move to repo .claude/settings.local.json)")
+        try:
+            claude_data = json.loads(raw)
+        except json.JSONDecodeError as exc:
+            log(f"  WARN  {claude_settings} has invalid JSON ({exc})")
             issues += 1
+        else:
+            if isinstance(claude_data, dict):
+                automode_warn = check_claude_global_automode(claude_data)
+                if automode_warn:
+                    log(f"  WARN  {automode_warn}")
+                    issues += 1
+                elif "autoMode" in claude_data:
+                    log("  OK    Claude global autoMode configured")
         if "wf-context-nudge.py" in raw:
             log("  OK    Claude Stop context-nudge hook registered")
         else:
@@ -797,6 +826,20 @@ def cmd_doctor(args: argparse.Namespace) -> int:
         if (repo / "audit").is_dir() and not (repo / ".plans" / "security").is_dir():
             log("  WARN  root audit/ is hidden from agent-docs-viewer (move unfixed/private audit files to gitignored .plans/security/; keep only sanitized public docs in docs/security/)")
             issues += 1
+
+        for rel_claude_cfg in (".claude/settings.json", ".claude/settings.local.json"):
+            cfg_path = repo / rel_claude_cfg
+            if cfg_path.is_file():
+                try:
+                    cfg_data = json.loads(cfg_path.read_text(encoding="utf-8"))
+                except (OSError, json.JSONDecodeError):
+                    cfg_data = None
+                if isinstance(cfg_data, dict) and "autoMode" in cfg_data:
+                    log(
+                        f"  WARN  {rel_claude_cfg} contains 'autoMode', which Claude Code ignores in project files "
+                        "(keep autoMode in ~/.claude/settings.json)"
+                    )
+                    issues += 1
 
         gi = repo / ".gitignore"
         gi_text = gi.read_text(encoding="utf-8") if gi.is_file() else ""
