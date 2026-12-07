@@ -31,8 +31,10 @@ Execute **one scoped task ("PR") only** per chat session so context stays small 
    (for example `test_TAGSCRIPT_4_*`). Keep unit tests isolated from heavy DB
    resets where possible.
 5. **Implement minimally.** Follow `AGENTS.md` and `docs/architecture.md`
-   layering rules. Prefer extracting a shared helper over copy-pasting >25 lines.
-   Log out-of-scope bugs or ideas in `docs/backlog.md`—do not fix them here.
+   layering rules (and the `ponytail` skill—smallest complete change, no
+   unrequested abstractions—on harnesses without Ponytail hooks). Prefer
+   extracting a shared helper over copy-pasting >25 lines. Log out-of-scope
+   bugs or ideas in `docs/backlog.md`—do not fix them here.
 6. **Checkpoint continuously.** Tick `- [x]` items in `.plans/cycle-current.md`
    as each sub-step completes. If you need to pause (large context, usage cap,
    blocked question), fill in the PR's `Resume:` line so another harness can

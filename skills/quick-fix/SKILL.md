@@ -23,8 +23,10 @@ into a multi-file redesign, stop and switch to `spec-author` instead.
 3. **Reproduce with a failing test.** Add the smallest test that reproduces the
    bug and confirm it fails before your fix (note why if a UI/manual check is
    the only feasible repro).
-4. **Apply the minimal fix.** Keep the diff tight. Do not refactor unrelated
-   code; log side discoveries in `docs/backlog.md`.
+4. **Apply the minimal fix.** Keep the diff tight (follow the `ponytail`
+   skill—grep all callers, fix root cause once, smallest complete diff—on
+   harnesses without Ponytail hooks). Do not refactor unrelated code; log side
+   discoveries in `docs/backlog.md`.
 5. **Verify.** Run targeted tests, typecheck, and linter. Confirm the new test
    passes.
 6. **Docs & commit.** Update `docs/CHANGELOG.md` if user-facing (never edit

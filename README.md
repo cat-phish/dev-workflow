@@ -86,6 +86,30 @@ wf brief --run --dry-run --min-idle-minutes 45
 wf brief --run --harness claude --max-turns 12 --model sonnet
 ```
 
+## Third-Party Plugins (Ponytail & Caveman)
+
+On a fresh machine, install the native plugins once, then run `wf sync-global`
+to bridge their skills into Antigravity (all 6 Ponytail skills + core `caveman`)
+and Codex (core `caveman` only, avoiding overlapping Caveman workflow skills):
+
+```bash
+# Claude Code (user-global)
+claude plugin marketplace add DietrichGebert/ponytail
+claude plugin install ponytail@ponytail --scope user
+claude plugin marketplace add juliusbrussee/caveman
+claude plugin install caveman@caveman --scope user
+
+# Codex (native Ponytail plugin; then open /hooks in Codex to trust its hooks)
+codex plugin marketplace add DietrichGebert/ponytail
+codex plugin add ponytail@ponytail
+
+# Bridge skills into Antigravity & Codex (also re-run after plugin updates)
+wf sync-global
+```
+
+`wf doctor` checks that both plugins are installed and that bridged symlinks
+still point to the latest cached plugin versions.
+
 ## Scheduled Nightly Brief (systemd user timer)
 
 `deploy/wf-daily-brief.service` and `deploy/wf-daily-brief.timer` run

@@ -37,6 +37,14 @@ BRIEFS_ROOT = Path(os.environ.get("WF_BRIEFS_ROOT", str(CODE_ROOT / "briefs"))).
 BRIEFS_STATE = BRIEFS_ROOT / ".state.json"
 
 DEFAULT_BRIEF_IGNORE = ["briefs", "dev-workflow"]
+PONYTAIL_SKILLS = [
+    "ponytail",
+    "ponytail-audit",
+    "ponytail-debt",
+    "ponytail-gain",
+    "ponytail-help",
+    "ponytail-review",
+]
 
 
 def log(msg: str) -> None:
@@ -115,6 +123,49 @@ def sync_claude_stop_hook(hook_path: Path, dry_run: bool) -> str:
     return f"  update  Registered Claude Stop hook in {settings_path}"
 
 
+def resolve_plugin_install(
+    plugin_key: str,
+    fallback_cache_dir: Path | None = None,
+) -> tuple[Path | None, bool]:
+    """Return (install_path, has_user_scope) for an installed Claude plugin."""
+    installed_file = HOME / ".claude" / "plugins" / "installed_plugins.json"
+    best_path: Path | None = None
+    has_user_scope = False
+
+    if installed_file.is_file():
+        try:
+            data = json.loads(installed_file.read_text(encoding="utf-8"))
+            entries = data.get("plugins", {}).get(plugin_key, [])
+            for entry in entries:
+                p = Path(entry.get("installPath", ""))
+                if not p.is_dir():
+                    continue
+                if entry.get("scope") == "user":
+                    best_path = p
+                    has_user_scope = True
+                    break
+                if best_path is None:
+                    best_path = p
+        except (OSError, json.JSONDecodeError):
+            pass
+
+    if best_path is None and fallback_cache_dir and fallback_cache_dir.is_dir():
+        versions = sorted(
+            (p for p in fallback_cache_dir.iterdir() if p.is_dir() and (p / "skills").is_dir()),
+            key=lambda p: p.name,
+            reverse=True,
+        )
+        if versions:
+            best_path = versions[0]
+
+    return best_path, has_user_scope
+
+
+def codex_plugin_installed(plugin_name: str) -> bool:
+    cache_dir = HOME / ".codex" / "plugins" / "cache" / plugin_name / plugin_name
+    return cache_dir.is_dir() and any(p.is_dir() for p in cache_dir.iterdir())
+
+
 def cmd_sync_global(args: argparse.Namespace) -> int:
     dry = args.dry_run
     mode = "DRY RUN" if dry else "APPLY"
@@ -170,6 +221,28 @@ def cmd_sync_global(args: argparse.Namespace) -> int:
     log(ensure_symlink(wf_src, wf_dst, dry))
     if not dry:
         wf_src.chmod(wf_src.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
+
+    log("\n[5] Third-Party Plugin Skill Bridges (ponytail, caveman):")
+    ponytail_path, _ = resolve_plugin_install(
+        "ponytail@ponytail",
+        HOME / ".codex" / "plugins" / "cache" / "ponytail" / "ponytail",
+    )
+    if ponytail_path:
+        agy_skills = HOME / ".gemini" / "config" / "skills"
+        for name in PONYTAIL_SKILLS:
+            src = ponytail_path / "skills" / name
+            if (src / "SKILL.md").is_file():
+                log("  " + ensure_symlink(src, agy_skills / name, dry).strip())
+    else:
+        log("  skip    ponytail not installed (run: claude plugin install ponytail@ponytail --scope user)")
+
+    caveman_path, _ = resolve_plugin_install("caveman@caveman")
+    if caveman_path and (caveman_path / "skills" / "caveman" / "SKILL.md").is_file():
+        src = caveman_path / "skills" / "caveman"
+        for root in (HOME / ".codex" / "skills", HOME / ".gemini" / "config" / "skills"):
+            log("  " + ensure_symlink(src, root / "caveman", dry).strip())
+    else:
+        log("  skip    caveman not installed (run: claude plugin install caveman@caveman --scope user)")
 
     log("\nDone." if not dry else "\nDry run complete (no files changed). Run without --dry-run to apply.")
     return 0
@@ -393,6 +466,56 @@ def cmd_doctor(args: argparse.Namespace) -> int:
         else:
             log(f"  WARN  {label}: missing {len(missing)} ({', '.join(missing[:4])}...)")
             issues += 1
+
+    # Third-party plugin parity (ponytail + core caveman)
+    ponytail_path, ponytail_user = resolve_plugin_install(
+        "ponytail@ponytail",
+        HOME / ".codex" / "plugins" / "cache" / "ponytail" / "ponytail",
+    )
+    if ponytail_user:
+        log(f"  OK    Claude plugin ponytail@ponytail (user scope, {ponytail_path.name if ponytail_path else '?'})")
+    else:
+        log("  WARN  Claude plugin ponytail@ponytail not installed at user scope (run: claude plugin install ponytail@ponytail --scope user)")
+        issues += 1
+
+    if codex_plugin_installed("ponytail"):
+        log("  OK    Codex plugin ponytail@ponytail installed")
+    else:
+        log("  WARN  Codex plugin ponytail@ponytail not installed (run: codex plugin add ponytail@ponytail)")
+        issues += 1
+
+    if ponytail_path:
+        agy_skills = HOME / ".gemini" / "config" / "skills"
+        stale = [
+            name
+            for name in PONYTAIL_SKILLS
+            if not (
+                (agy_skills / name).is_symlink()
+                and (agy_skills / name).resolve() == (ponytail_path / "skills" / name).resolve()
+            )
+        ]
+        if not stale:
+            log(f"  OK    Antigravity ponytail bridge: all {len(PONYTAIL_SKILLS)} skills current ({ponytail_path.name})")
+        else:
+            log(f"  WARN  Antigravity ponytail bridge: missing/stale {', '.join(stale)} (run: wf sync-global)")
+            issues += 1
+
+    caveman_path, caveman_user = resolve_plugin_install("caveman@caveman")
+    if caveman_user and caveman_path:
+        log(f"  OK    Claude plugin caveman@caveman (user scope, {caveman_path.name})")
+        caveman_src = (caveman_path / "skills" / "caveman").resolve()
+        for label, link in (
+            ("Codex caveman bridge", HOME / ".codex" / "skills" / "caveman"),
+            ("Antigravity caveman bridge", HOME / ".gemini" / "config" / "skills" / "caveman"),
+        ):
+            if link.is_symlink() and link.resolve() == caveman_src:
+                log(f"  OK    {label}: current ({caveman_path.name})")
+            else:
+                log(f"  WARN  {label}: missing/stale (run: wf sync-global)")
+                issues += 1
+    else:
+        log("  WARN  Claude plugin caveman@caveman not installed at user scope")
+        issues += 1
 
     if args.dir:
         repo = Path(args.dir).expanduser().resolve()
