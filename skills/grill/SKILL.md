@@ -13,6 +13,14 @@ concept, or architectural change. Skip it for small bug fixes (`quick-fix`).
 
 ## Steps
 
+0. **Triage mixed dumps first (skip if the user already gave a single focused
+   feature).** If the user pastes a rough checklist mixing bugs, CSS tweaks,
+   and feature ideas (e.g. from Org-mode):
+   - Sort each item into **`quick-fix`** (clear bugs/tweaks), **`grill`**
+     (grouped into 1–2 tightly interacting features per cluster), or **defer**.
+   - Offer to log deferred/`quick-fix` items in `docs/backlog.md` (or
+     `BACKLOG.md`) and ask which single `grill` feature or cluster to interview
+     now. Do **not** grill unrelated items together or start coding.
 1. **Read before asking.** Inspect `docs/architecture.md`, `docs/glossary.md`,
    existing `docs/adr/` entries, and only the code files directly involved. Never
    ask the user anything the codebase already answers.
