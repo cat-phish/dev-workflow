@@ -5,7 +5,9 @@ These rules apply across every project and harness (Claude Code, Codex, Antigrav
 ## Git & Attribution
 - Never author or co-author commits as an AI unless explicitly requested for that commit.
 - Use only the user's configured git identity: no `Co-Authored-By` AI trailers, no "Generated with ..." lines, and no `--author` overrides. The same applies to PR descriptions.
-- Branch PRs off `dev`, merge back to `dev`, and delete merged feature branches.
+- Solo-dev local-merge workflow: "PR" in plans and skills means one small, scoped unit of work—**not** a GitHub Pull Request for every step.
+- Never open (or tell the user to open) a GitHub PR into `dev` unless explicitly requested. Reserve GitHub PRs for `testing -> main` releases or large/risky changes where the user asks for remote review.
+- For normal tasks: use a short-lived local branch off `dev` (or commit straight to `dev` for trivial 1-commit fixes). Once checks pass, merge locally into `dev` and delete the local branch so unmerged branches do not pile up.
 
 ## Human-Owned User Docs
 - Never edit a project's root `README.md`, root `CHANGELOG.md`, or official user-facing release notes unless explicitly asked for that specific file.
@@ -21,7 +23,7 @@ These rules apply across every project and harness (Claude Code, Codex, Antigrav
 
 ## Token & Context Hygiene
 - Keep chat replies concise and direct. Do not repeat file contents already in context; read only the lines or spec sections needed.
-- Never run two PRs in one chat, and never start coding in the same chat used for design grilling. After saving a plan, spec, or completed PR, print a one-line prompt the user can paste into a fresh chat.
+- Never run two separate tasks/PRs in one chat, and never start coding in the same chat used for design grilling. After saving a plan, spec, or completed task, print a one-line prompt the user can paste into a fresh chat.
 - If a task pauses (usage limit, big context, harness switch), checkpoint state in `.plans/` so the next session can resume from disk without chat history.
 - Background jobs and subagents: wait for completion notifications rather than polling; never wake an idle agent just to ask for status. At most 2 helper agents at once; use cheaper/faster models for read-only search.
 - Suggest `/compact` or a fresh chat only when context is genuinely large at a natural break; never right after a compact or a small task, and do not repeat if ignored.

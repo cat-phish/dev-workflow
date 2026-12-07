@@ -29,7 +29,8 @@ vertical PRs off `dev`.
    - `- **Verify:**` exact targeted test/build command
    - `- **Resume:**` blank until work pauses (branch, last green check, next step)
 4. **Include a cycle header** recording the starting `dev` commit SHA
-   (`Cycle base SHA: <sha>`) so Cooldown `slop-audit` can diff the exact cycle,
-   plus a reminder to create/link a GitHub Milestone for the cycle.
+   (`Cycle base SHA: <sha>`) so Cooldown `slop-audit` can diff the exact cycle.
+   Note that each `PR <N>` item is a local scoped slice merged into `dev`, not
+   a separate GitHub Pull Request.
 5. **Exit cleanly.** Print a copy-pasteable fresh-chat prompt to start PR 1
    with `pr-implement`.

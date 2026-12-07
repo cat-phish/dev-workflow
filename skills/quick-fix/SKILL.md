@@ -14,7 +14,9 @@ into a multi-file redesign, stop and switch to `spec-author` instead.
 
 ## Steps
 
-1. **Branch off `dev`.** Create `fix/<short-slug>` from `dev`.
+1. **Start clean on `dev`.** Commit straight to `dev` for trivial 1-commit
+   fixes, or create a short-lived local branch `fix/<short-slug>` off `dev` if
+   the fix may take several iterations.
 2. **Diagnose before editing.** Locate the root cause by reading only the
    relevant code paths. Explain the root cause in 2–3 sentences before changing
    code.
@@ -28,5 +30,5 @@ into a multi-file redesign, stop and switch to `spec-author` instead.
 6. **Docs & commit.** Update `docs/CHANGELOG.md` if user-facing (never edit
    root `README.md` or `CHANGELOG.md`). If the user wants this on `testing`
    immediately, add one unticked QA item to `docs/testing-checklist.md`. Commit
-   cleanly (user identity only) and remind the user to delete the branch after
-   merging to `dev`.
+   cleanly (user identity only). If you used a local branch, merge it locally
+   back into `dev` and delete the branch once green—do not open a GitHub PR.

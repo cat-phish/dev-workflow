@@ -7,7 +7,7 @@ description: >-
 
 # PR Implement
 
-Execute **one PR only** per chat session so context stays small and clean.
+Execute **one scoped task ("PR") only** per chat session so context stays small and clean. Do **not** open a GitHub Pull Request into `dev` unless the user explicitly asks for one.
 
 ## Steps
 
@@ -33,5 +33,7 @@ Execute **one PR only** per chat session so context stays small and clean.
    if user-facing; **never edit root `README.md` or `CHANGELOG.md`**).
 7. **Verify & finish.** Run the PR's targeted verify command, linters, and
    `scripts/spec.py lint`. Commit with the user's git identity only (no AI
-   co-author trailers), mark PR `done`, clear `Resume:`, and print a one-line
-   prompt to start the next PR in a **fresh chat**.
+   co-author trailers), merge locally back into `dev`, and delete the local
+   feature branch (unless the user asked to keep the branch open for review).
+   Mark the item `done`, clear `Resume:`, and print a one-line prompt to start
+   the next item in a **fresh chat**.
