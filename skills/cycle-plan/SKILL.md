@@ -32,8 +32,12 @@ vertical PRs off `dev`.
    (`Cycle base SHA: <sha>`) so Cooldown `slop-audit` can diff the exact cycle.
    Note that each `PR <N>` item is a local scoped slice merged into `dev`, not
    a separate GitHub Pull Request.
-5. **Exit cleanly.** Print a copy-pasteable fresh-chat prompt to start PR 1
-   with `pr-implement` (including the recommended model and reasoning level).
+5. **Exit cleanly.** Print PR 1's `Model hint & /plan` line right above a
+   copy-pasteable fresh-chat prompt to start PR 1 with `pr-implement`:
+   ```text
+   Next chat: <Model (Effort)> (alt: <Alt>) | /plan: Yes/No
+   <one-line prompt to start PR 1 with pr-implement>
+   ```
 
 ## Model & Reasoning Guide
 
@@ -41,12 +45,12 @@ Assign each PR a concrete model, reasoning effort, and `/plan` flag based on ris
 
 | Work Type | Recommended Model & Effort | `/plan` | Examples |
 |---|---|---|---|
-| **Hard / risky PR** | **Opus (High)** *(alt: Gemini Pro High for heavy backend/SQL/async)* | **Yes** | Concurrency, transactions, security boundaries, multi-file refactors |
-| **Normal vertical PR** | **Sonnet (High)** *(alt: Gemini Pro Medium)* | No | Standard API + React/TS features, scoped bug fixes, integrations |
-| **Cleanup / boilerplate PR** | **GPT / Codex (Medium)** *(alt: Flash / lightweight)* | No | Dead-code removal, test dedup, mechanical refactors, doc/spec sync |
+| **Hard / risky PR** | **Opus (High)** *(alt: Gemini Carbon High for heavy backend/SQL/async)* | **Yes** | Concurrency, transactions, security boundaries, multi-file refactors |
+| **Normal vertical PR** | **Sonnet (High)** *(alt: Gemini Neon Medium/High)* | No | Standard API + React/TS features, scoped bug fixes, integrations |
+| **Cleanup / boilerplate PR** | **GPT / Codex (Medium)** *(alt: Gemini Hydrogen / lightweight)* | No | Dead-code removal, test dedup, mechanical refactors, doc/spec sync |
 
 For surrounding cycle stages (include as a short reminder in the cycle header if helpful):
-- **`grill`:** Opus (High) or Gemini Pro (High)
-- **`spec-author` / `cycle-plan`:** Sonnet (High) or Gemini Pro (Medium/High)
-- **`slop-audit` (Cooldown):** Opus (High) or Gemini Pro (High) — prefer a different model family than the one that authored most of the cycle's PRs
-- **`retro` / `release-promote` / `handoff`:** Sonnet (Low/Medium) or Flash / lightweight
+- **`grill`:** Opus (High) or Gemini Carbon (High)
+- **`spec-author` / `cycle-plan`:** Sonnet (High) or Gemini Neon (Medium/High)
+- **`slop-audit` (Cooldown):** Opus (High) or Gemini Carbon (High) — prefer a different model family than the one that authored most of the cycle's PRs
+- **`retro` / `release-promote` / `handoff`:** Sonnet (Low/Medium) or Gemini Hydrogen / lightweight

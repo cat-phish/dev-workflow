@@ -26,5 +26,12 @@ handing work to another harness (Claude, Codex, or Antigravity).
      step (plus any failing test output summary).
    - **Gotchas:** any dead ends already ruled out so the next session does not
      repeat them.
-4. **Print a 1-line resume prompt** the user can paste into a fresh chat:
-   `Resume from .plans/handoff.md (and .plans/cycle-current.md if present). Follow AGENTS.md.`
+   - **Recommended next chat:** model, reasoning effort, and `/plan` flag (copy
+     from the active PR's `Model hint & /plan` line in `.plans/cycle-current.md`
+     if present).
+4. **Print the next-chat handoff** with the model/effort/`/plan` header right
+   above a 1-line resume prompt the user can paste into a fresh chat:
+   ```text
+   Next chat: <Model (Effort)> (alt: <Alt>) | /plan: Yes/No
+   Resume from .plans/handoff.md (and .plans/cycle-current.md if present). Follow AGENTS.md.
+   ```

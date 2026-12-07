@@ -31,4 +31,5 @@ concept, or architectural change. Skip it for small bug fixes (`quick-fix`).
    - Write an ADR in `docs/adr/NNN-<slug>.md` **only** for hard-to-reverse
      architectural or domain choices (skip ADRs for routine UI/feature details).
 5. **Stop before coding.** Summarize the settled decisions in 5–8 bullets and
-   print a one-line prompt for a fresh chat to run `spec-author`.
+   print a `Next chat:` line (`Sonnet (High)` or `Gemini Neon (Medium/High)` |
+   `/plan: No`) above a one-line prompt for a fresh chat to run `spec-author`.

@@ -23,7 +23,7 @@ These rules apply across every project and harness (Claude Code, Codex, Antigrav
 
 ## Token & Context Hygiene
 - Keep chat replies concise and direct. Do not repeat file contents already in context; read only the lines or spec sections needed.
-- Never run two separate tasks/PRs in one chat, and never start coding in the same chat used for design grilling. After saving a plan, spec, or completed task, print a one-line prompt the user can paste into a fresh chat.
+- Never run two separate tasks/PRs in one chat, and never start coding in the same chat used for design grilling. After saving a plan, spec, handoff, or completed task, print a short `Next chat:` line with the recommended **model, reasoning effort, and `/plan` flag** (from `.plans/cycle-current.md` if present) followed by a one-line prompt the user can paste into a fresh chat.
 - If a task pauses (usage limit, big context, harness switch), checkpoint state in `.plans/` so the next session can resume from disk without chat history.
 - Background jobs and subagents: wait for completion notifications rather than polling; never wake an idle agent just to ask for status. At most 2 helper agents at once; use cheaper/faster models for read-only search.
 - Suggest `/compact` or a fresh chat only when context is genuinely large at a natural break; never right after a compact or a small task, and do not repeat if ignored.

@@ -32,16 +32,16 @@ and `slop-audit`), and step down for routine implementation and mechanical work:
 
 | Stage / Skill | Recommended Model & Effort | `/plan` | Notes |
 |---|---|---|---|
-| **`grill`** | **Opus (High)** *(alt: Gemini Pro High)* | No | Short chat, highest leverage—catches boundary mistakes before code exists |
+| **`grill`** | **Opus (High)** *(alt: Gemini Carbon High)* | No | Short chat, highest leverage—catches boundary mistakes before code exists |
 | **`spec-author`** | **Sonnet (High)** *(Opus High for tricky security/concurrency)* | No | Crisp behavior IDs, interfaces, and acceptance checks |
-| **`cycle-plan`** | **Sonnet (High)** or **Gemini Pro (Medium/High)** | No | Slices approved specs into vertical PRs with model hints |
-| **`pr-implement`** *(hard/risky)* | **Opus (High)** *(alt: Gemini Pro High for backend/SQL/async)* | **Yes** | Concurrency, transactions, security boundaries, multi-file refactors |
-| **`pr-implement`** *(normal)* | **Sonnet (High)** or **Gemini Pro (Medium)** | No | Standard API + React/TS features and scoped bug fixes |
-| **`pr-implement`** *(cleanup)* | **GPT / Codex (Medium)** or **Flash / lightweight** | No | Dead-code removal, test dedup, mechanical refactors, doc/spec sync |
+| **`cycle-plan`** | **Sonnet (High)** or **Gemini Neon (Medium/High)** | No | Slices approved specs into vertical PRs with model hints |
+| **`pr-implement`** *(hard/risky)* | **Opus (High)** *(alt: Gemini Carbon High for backend/SQL/async)* | **Yes** | Concurrency, transactions, security boundaries, multi-file refactors |
+| **`pr-implement`** *(normal)* | **Sonnet (High)** or **Gemini Neon (Medium/High)** | No | Standard API + React/TS features and scoped bug fixes |
+| **`pr-implement`** *(cleanup)* | **GPT / Codex (Medium)** or **Gemini Hydrogen / lightweight** | No | Dead-code removal, test dedup, mechanical refactors, doc/spec sync |
 | **`quick-fix`** | **Sonnet (Medium/High)** or **GPT / Codex (Medium)** | No | Fast root-cause + test + minimal fix (lighter tier for 1-liners) |
-| **`slop-audit`** | **Opus (High)** or **Gemini Pro (High)** | No | Prefer a different model family than the one that wrote most of the cycle's PRs |
+| **`slop-audit`** | **Opus (High)** or **Gemini Carbon (High)** | No | Prefer a different model family than the one that wrote most of the cycle's PRs |
 | **`retro`** | **Sonnet (Medium)** | No | Turns recurring friction into automated checks and skill updates |
-| **`release-promote` / `handoff` / `daily-brief`** | **Sonnet (Low/Medium)** or **Flash / lightweight** | No | Mechanical git, checklist, and summary tasks |
+| **`release-promote` / `handoff` / `daily-brief`** | **Sonnet (Low/Medium)** or **Gemini Hydrogen / lightweight** | No | Mechanical git, checklist, and summary tasks |
 
 ## Layout
 

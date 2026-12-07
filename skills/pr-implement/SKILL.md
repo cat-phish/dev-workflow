@@ -15,25 +15,39 @@ Execute **one scoped task ("PR") only** per chat session so context stays small 
    `.plans/cycle-current.md` (and `.plans/handoff.md` if resuming), read only
    the cited files, and pull spec behaviors with
    `python3 scripts/spec.py show <ID> -s Behavior`.
-2. **Branch off `dev`.** Check `git status` and create/switch to the PR's
+2. **Check model match (before editing).** If your current model (and effort
+   level, when known) does not match the PR's `Model hint & /plan` primary or
+   `alt` recommendation, **pause before making any branch or file edits**:
+   - Warn the user which model is running vs. recommended.
+   - Print a copy-pasteable `Next chat:` block for this PR so they can switch
+     to a fresh chat with the recommended model.
+   - Ask whether they want to switch chats or continue here anyway.
+   *(If the harness does not expose your model or effort level, skip this
+   warning rather than guessing.)*
+3. **Branch off `dev`.** Check `git status` and create/switch to the PR's
    branch off `dev`. Set the PR `Status:` to `in-progress` in
    `.plans/cycle-current.md`.
-3. **Tests first.** Write or update failing tests naming the spec behavior IDs
+4. **Tests first.** Write or update failing tests naming the spec behavior IDs
    (for example `test_TAGSCRIPT_4_*`). Keep unit tests isolated from heavy DB
    resets where possible.
-4. **Implement minimally.** Follow `AGENTS.md` and `docs/architecture.md`
+5. **Implement minimally.** Follow `AGENTS.md` and `docs/architecture.md`
    layering rules. Prefer extracting a shared helper over copy-pasting >25 lines.
    Log out-of-scope bugs or ideas in `docs/backlog.md`—do not fix them here.
-5. **Checkpoint continuously.** Tick `- [x]` items in `.plans/cycle-current.md`
+6. **Checkpoint continuously.** Tick `- [x]` items in `.plans/cycle-current.md`
    as each sub-step completes. If you need to pause (large context, usage cap,
    blocked question), fill in the PR's `Resume:` line so another harness can
    continue cold.
-6. **Sync contracts in the same PR.** Regenerate OpenAPI/schemas/TS clients if
+7. **Sync contracts in the same PR.** Regenerate OpenAPI/schemas/TS clients if
    models changed, update `docs/api/` (and `docs/CHANGELOG.md` / `docs/README.md`
    if user-facing; **never edit root `README.md` or `CHANGELOG.md`**).
-7. **Verify & finish.** Run the PR's targeted verify command, linters, and
+8. **Verify & finish.** Run the PR's targeted verify command, linters, and
    `scripts/spec.py lint`. Commit with the user's git identity only (no AI
    co-author trailers), merge locally back into `dev`, and delete the local
    feature branch (unless the user asked to keep the branch open for review).
-   Mark the item `done`, clear `Resume:`, and print a one-line prompt to start
-   the next item in a **fresh chat**.
+   Mark the item `done`, clear `Resume:`, and print the next item's
+   `Model hint & /plan` from `.plans/cycle-current.md` (or `slop-audit` if all
+   PRs are done) right above a one-line prompt to start it in a **fresh chat**:
+   ```text
+   Next chat: <Model (Effort)> (alt: <Alt>) | /plan: Yes/No
+   <one-line prompt to start the next PR with pr-implement, or slop-audit>
+   ```
