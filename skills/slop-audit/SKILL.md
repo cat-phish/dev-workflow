@@ -48,7 +48,8 @@ new `.plans/cycle-current.md`, a new feature spec, or a second `slop-audit`.
      or the backlog path in `.workflow.toml`).
    - Ready-to-paste backlog lines for deferred items so they are not lost when
      `.plans/` is cleaned up.
-5. **Exit cleanly.** Print a fresh-chat `Next chat:` prompt (with model hint):
+5. **Exit cleanly.** Save `.plans/next.md` and print a fresh-chat `Next chat:`
+   prompt (with model hint):
    - If there are `Fix now` items: use `quick-fix` to land the single Cooldown
      cleanup PR and copy deferred items into the backlog, then proceed straight
      to `retro` (do not run a second `slop-audit`).

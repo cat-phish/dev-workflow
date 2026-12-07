@@ -32,7 +32,8 @@ Check whether the repo has a `testing` branch (`git show-ref --verify refs/heads
      `(<sha>, YYYY-MM-DD)` or `(<first>..<last>, YYYY-MM-DD)`, oldest first.
 5. **Update `docs/CHANGELOG.md`** (agent draft only; **never edit root
    `CHANGELOG.md`**).
-6. Commit checklist/changelog on `dev`, then show the user the exact push
+6. Commit checklist/changelog on `dev`, clear `.plans/next.md` (and any stale
+   `.plans/handoff.md`) if present, then show the user the exact push
    command (`git push origin dev && git push origin dev:testing`) or run it if
    asked.
 
@@ -46,7 +47,8 @@ Check whether the repo has a `testing` branch (`git show-ref --verify refs/heads
 2. **Verify and show release steps:** Show the exact commit SHA, included items,
    and proposed tag (`vX.Y.Z` or `YYYY.MM.DD` per repo convention), create the
    release branch/PR if asked, and after merge prune the shipped items from
-   `docs/testing-checklist.md`.
+   `docs/testing-checklist.md` and remove `.plans/next.md` (and any stale
+   `.plans/handoff.md`) if present.
 
 ## Mode 3 — Direct `dev` to `main` (Repos Without `testing`)
 1. **Run full checks on `dev`** (all tests, builds, linters, `spec.py lint`).
@@ -60,4 +62,5 @@ Check whether the repo has a `testing` branch (`git show-ref --verify refs/heads
    `CHANGELOG.md`**) if not already current.
 4. **Promote to `main`:** Show the commit range, proposed tag (if the repo uses
    tags), and exact merge/push commands—or merge `dev` into `main` locally if
-   asked. Skip `docs/testing-checklist.md`.
+   asked. Skip `docs/testing-checklist.md`, and remove `.plans/next.md` (and
+   any stale `.plans/handoff.md`) once promotion finishes.

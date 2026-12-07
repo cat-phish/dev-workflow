@@ -34,7 +34,8 @@ or record them in the backlog for the next full cycle.
    (`Cycle base SHA: <sha>`) so Cooldown `slop-audit` can diff the exact cycle.
    Note that each `PR <N>` item is a local scoped slice merged into `dev`, not
    a separate GitHub Pull Request.
-5. **Exit cleanly.** Print PR 1's `Model hint & /plan` line right above a
+5. **Exit cleanly.** Save PR 1 to `.plans/next.md` (per the `continue` skill
+   format) and print PR 1's `Model hint & /plan` line right above a
    harness-neutral copy-pasteable fresh-chat prompt (no `/<skill>` or `$<skill>`
    prefix):
    ```text

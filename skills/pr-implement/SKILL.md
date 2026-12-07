@@ -46,10 +46,11 @@ Execute **one scoped task ("PR") only** per chat session so context stays small 
    `scripts/spec.py lint`. Commit with the user's git identity only (no AI
    co-author trailers), merge locally back into `dev`, and delete the local
    feature branch (unless the user asked to keep the branch open for review).
-   Mark the item `done`, clear `Resume:`, and print the next item's
-   `Model hint & /plan` from `.plans/cycle-current.md` (or `slop-audit` if all
-   PRs are done) right above a harness-neutral one-line prompt (no `/<skill>`
-   or `$<skill>` prefix) to start it in a **fresh chat**:
+   Mark the item `done`, clear `Resume:`, remove `.plans/handoff.md` if this PR
+   resumed from a handoff, update `.plans/next.md` with the next item, and
+   print the next item's `Model hint & /plan` from `.plans/cycle-current.md`
+   (or `slop-audit` if all PRs are done) right above a harness-neutral one-line
+   prompt (no `/<skill>` or `$<skill>` prefix) to start it in a **fresh chat**:
    ```text
    Next chat: <Model (Effort)> (alt: <Alt>) | /plan: Yes/No
    Use the pr-implement skill on PR <N> (<Title>) from .plans/cycle-current.md.

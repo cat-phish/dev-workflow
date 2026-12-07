@@ -38,5 +38,5 @@ features or multi-file redesigns.
    cleanly (user identity only). If you used a local branch, merge it locally
    back into `dev` and delete the branch once green—do not open a GitHub PR.
    Do **not** create `.plans/cycle-current.md` or schedule a `slop-audit` after
-   a `quick-fix` (for a Cooldown cleanup PR, print a `Next chat:` prompt for
-   `retro`).
+   a `quick-fix` (for a Cooldown cleanup PR, update `.plans/next.md` and print
+   a `Next chat:` prompt for `retro`).

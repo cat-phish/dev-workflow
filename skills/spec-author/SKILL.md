@@ -30,7 +30,9 @@ before implementation starts.
    backlog entry in `docs/backlog.md` if applicable.
 5. **Validate.** Run `python3 scripts/spec.py lint` and fix any format errors.
 6. **Exit cleanly.** List the open questions (if any), ask the user to review
-   and approve the spec, and print a `Next chat:` line (`Sonnet (High)` or
-   `Gemini Neon (Medium/High)` | `/plan: No`) above a harness-neutral one-line
-   prompt (`Use the cycle-plan skill ...` or `Use the pr-implement skill ...`,
-   no `/<skill>` or `$<skill>` prefix) for a fresh chat once approved.
+   and approve the spec, save `.plans/next.md` (with `Waiting on: human review
+   and approval of <spec path>`), and print a `Next chat:` line (`Sonnet (High)`
+   or `Gemini Neon (Medium/High)` | `/plan: No`) above a harness-neutral
+   one-line prompt (`Use the cycle-plan skill ...` or `Use the pr-implement
+   skill ...`, no `/<skill>` or `$<skill>` prefix) for a fresh chat once
+   approved.

@@ -9,6 +9,7 @@ Subcommands:
     wf adopt <dir> [--dry-run]
     wf doctor [dir]
     wf update <dir> [--dry-run]
+    wf next [dir] [--all] [--json]
     wf brief (--init | --context | --mark-done | --run) [options]
 """
 
@@ -1007,6 +1008,371 @@ def cmd_brief(args: argparse.Namespace) -> int:
     sys.exit("Specify one of --init, --context, --mark-done, or --run.")
 
 
+# ---------------------------------------------------------------------------
+# Next-Step Bookmarks (wf next)
+# ---------------------------------------------------------------------------
+
+NEXT_BULLET_RE = re.compile(r"^\s*-\s+\*\*([^*:]+?):?\*\*:?\s*(.*)$")
+CYCLE_PR_RE = re.compile(r"^###\s+PR\s+(\d+)\s+[—–-]\s+(.+?)\s*$")
+NEXT_SKIP_REPOS = {"briefs"}
+
+
+def parse_bullet_fields(text: str) -> dict[str, str]:
+    """Parse `- **Key:** value` markdown bullets into a lowercase-key dict."""
+    fields: dict[str, str] = {}
+    for line in text.splitlines():
+        m = NEXT_BULLET_RE.match(line)
+        if not m:
+            continue
+        key = m.group(1).strip().lower()
+        val = m.group(2).strip()
+        if key not in fields:
+            fields[key] = val
+    return fields
+
+
+def split_model_and_plan(raw: str) -> tuple[str, str]:
+    """Split '<Model> | /plan: Yes/No' or '<Model> | Yes/No' into (model, plan_mode)."""
+    if not raw:
+        return "", ""
+    parts = [p.strip() for p in raw.split("|", 1)]
+    model = parts[0].strip("* ")
+    plan_mode = ""
+    if len(parts) > 1:
+        pm = re.sub(r"^\s*/?plan\s*:?\s*", "", parts[1], flags=re.IGNORECASE).strip("* ")
+        if pm.lower().startswith("yes"):
+            plan_mode = "Yes"
+        elif pm.lower().startswith("no"):
+            plan_mode = "No"
+        else:
+            plan_mode = pm
+    return model, plan_mode
+
+
+def parse_cycle_current(path: Path) -> list[dict]:
+    """Parse PR blocks from .plans/cycle-current.md."""
+    text = path.read_text(encoding="utf-8", errors="replace")
+    prs: list[dict] = []
+    current: dict | None = None
+
+    for line in text.splitlines():
+        hdr = CYCLE_PR_RE.match(line)
+        if hdr:
+            if current is not None:
+                prs.append(current)
+            current = {
+                "number": int(hdr.group(1)),
+                "title": hdr.group(2).strip(),
+                "status": "todo",
+                "branch": "",
+                "model": "",
+                "plan_mode": "",
+                "resume": "",
+            }
+            continue
+        if current is None:
+            continue
+        m = NEXT_BULLET_RE.match(line)
+        if not m:
+            continue
+        key = m.group(1).strip().lower()
+        val = m.group(2).strip()
+        if key == "status":
+            current["status"] = val.lower().split()[0] if val else "todo"
+        elif key == "branch":
+            current["branch"] = val.strip("`")
+        elif "model" in key:
+            model, plan_mode = split_model_and_plan(val)
+            current["model"] = model
+            current["plan_mode"] = plan_mode
+        elif key == "resume":
+            current["resume"] = val
+
+    if current is not None:
+        prs.append(current)
+    return prs
+
+
+def is_meaningful_value(val: str) -> bool:
+    return bool(val) and val.strip().lower() not in ("none", "-", "n/a", "nil")
+
+
+def latest_git_commit_ts(repo: Path) -> float:
+    rc, out = run_git(repo, "log", "-1", "--format=%ct")
+    if rc == 0 and out.isdigit():
+        return float(out)
+    return 0.0
+
+
+def inspect_repo_next(repo: Path) -> dict:
+    """Inspect a git repo and resolve its next workflow step (0 tokens)."""
+    _, branch = run_git(repo, "branch", "--show-current")
+    _, head_sha = run_git(repo, "rev-parse", "--short", "HEAD")
+    _, status_out = run_git(repo, "status", "--porcelain")
+    dirty_lines = [line for line in status_out.splitlines() if line.strip()]
+    dirty_count = len(dirty_lines)
+
+    info: dict = {
+        "repo": repo.name,
+        "path": str(repo),
+        "branch": branch or "(detached)",
+        "head_sha": head_sha,
+        "dirty_count": dirty_count,
+        "status": "idle",
+        "source": "none",
+        "updated": "",
+        "last_completed": "",
+        "next_skill": "",
+        "model": "",
+        "plan_mode": "",
+        "prompt": "",
+        "read_first": "",
+        "waiting_on": "",
+        "warnings": [],
+        "activity_ts": latest_git_commit_ts(repo),
+    }
+
+    plans_dir = repo / ".plans"
+    next_md = plans_dir / "next.md"
+    handoff_md = plans_dir / "handoff.md"
+    cycle_md = plans_dir / "cycle-current.md"
+    cycle_prs = parse_cycle_current(cycle_md) if cycle_md.is_file() else []
+
+    if next_md.is_file():
+        fields = parse_bullet_fields(next_md.read_text(encoding="utf-8", errors="replace"))
+        info["status"] = "active"
+        info["source"] = ".plans/next.md"
+        info["updated"] = fields.get("updated", "")
+        info["last_completed"] = fields.get("last completed", "")
+        info["next_skill"] = fields.get("next skill", "")
+        info["model"] = fields.get("model", "")
+        info["plan_mode"] = fields.get("plan mode", "")
+        info["prompt"] = fields.get("prompt", "")
+        read_first = fields.get("read first", "")
+        waiting_on = fields.get("waiting on", "")
+        info["read_first"] = read_first if is_meaningful_value(read_first) else ""
+        info["waiting_on"] = waiting_on if is_meaningful_value(waiting_on) else ""
+        try:
+            info["activity_ts"] = max(info["activity_ts"], next_md.stat().st_mtime)
+        except OSError:
+            pass
+
+        # Cross-check against cycle-current.md for stale PR references.
+        if cycle_prs and info["prompt"]:
+            pr_ref = re.search(r"\bPR\s+(\d+)\b", info["prompt"], flags=re.IGNORECASE)
+            if pr_ref:
+                pr_num = int(pr_ref.group(1))
+                for pr in cycle_prs:
+                    if pr["number"] == pr_num and pr["status"] == "done":
+                        info["warnings"].append(
+                            f"Stale bookmark? PR {pr_num} is already marked done in .plans/cycle-current.md."
+                        )
+                        break
+        return info
+
+    if handoff_md.is_file():
+        fields = parse_bullet_fields(handoff_md.read_text(encoding="utf-8", errors="replace"))
+        model, plan_mode = split_model_and_plan(fields.get("recommended next chat", ""))
+        paused_pr = next((p for p in cycle_prs if p["status"] in ("paused", "in-progress")), None)
+        info["status"] = "active"
+        info["source"] = ".plans/handoff.md"
+        info["updated"] = fields.get("date & branch", "")
+        info["last_completed"] = fields.get("goal", "Paused task (see .plans/handoff.md)")
+        info["next_skill"] = "pr-implement" if paused_pr else "handoff"
+        info["model"] = model
+        info["plan_mode"] = plan_mode
+        info["prompt"] = "Resume from .plans/handoff.md (and .plans/cycle-current.md if present). Follow AGENTS.md."
+        info["read_first"] = ".plans/handoff.md"
+        try:
+            info["activity_ts"] = max(info["activity_ts"], handoff_md.stat().st_mtime)
+        except OSError:
+            pass
+        return info
+
+    if cycle_prs:
+        done_count = sum(1 for p in cycle_prs if p["status"] == "done")
+        target_pr = next((p for p in cycle_prs if p["status"] in ("paused", "in-progress")), None)
+        if target_pr is None:
+            target_pr = next((p for p in cycle_prs if p["status"] == "todo"), None)
+
+        info["status"] = "active"
+        info["source"] = ".plans/cycle-current.md"
+        try:
+            info["activity_ts"] = max(info["activity_ts"], cycle_md.stat().st_mtime)
+        except OSError:
+            pass
+
+        if target_pr is not None:
+            state_note = (
+                f"PR {target_pr['number']} is {target_pr['status']}"
+                if target_pr["status"] in ("paused", "in-progress")
+                else f"{done_count}/{len(cycle_prs)} PRs done"
+            )
+            info["last_completed"] = state_note
+            info["next_skill"] = "pr-implement"
+            info["model"] = target_pr["model"]
+            info["plan_mode"] = target_pr["plan_mode"]
+            info["prompt"] = (
+                f"Use the pr-implement skill on PR {target_pr['number']} "
+                f"({target_pr['title']}) from .plans/cycle-current.md."
+            )
+            info["read_first"] = ".plans/cycle-current.md"
+            return info
+
+        # All PRs in cycle-current.md are done -> Cooldown gate.
+        audits_dir = plans_dir / "audits"
+        audits = sorted(audits_dir.glob("*.md"), key=lambda p: p.stat().st_mtime, reverse=True) if audits_dir.is_dir() else []
+        info["last_completed"] = f"All {len(cycle_prs)} cycle PRs done"
+        if not audits:
+            info["next_skill"] = "slop-audit"
+            info["model"] = "Opus (High) (alt: Gemini Carbon High)"
+            info["plan_mode"] = "No"
+            info["prompt"] = "Use the slop-audit skill on the current cycle in .plans/cycle-current.md."
+            info["read_first"] = ".plans/cycle-current.md"
+        else:
+            rel_audit = str(audits[0].relative_to(repo))
+            info["next_skill"] = "retro"
+            info["model"] = "Sonnet (Medium)"
+            info["plan_mode"] = "No"
+            info["prompt"] = "Use the retro skill to close the current cycle in .plans/cycle-current.md."
+            info["read_first"] = f"{rel_audit}, .plans/cycle-current.md"
+        return info
+
+    # Fallback: dirty working tree or active feature branch.
+    default_branches = {"dev", "main", "master", "testing", ""}
+    if dirty_count > 0 or branch not in default_branches:
+        bits = []
+        if branch not in default_branches:
+            bits.append(f"on branch '{branch}'")
+        if dirty_count > 0:
+            bits.append(f"{dirty_count} uncommitted file(s)")
+        info["status"] = "active"
+        info["source"] = "git"
+        info["last_completed"] = ", ".join(bits)
+        info["next_skill"] = "none"
+        info["prompt"] = "Review uncommitted changes / branch state and decide whether to continue, handoff, or merge."
+        for line in dirty_lines:
+            rel = line[3:].strip().split(" -> ")[-1]
+            fpath = repo / rel
+            try:
+                if fpath.exists():
+                    info["activity_ts"] = max(info["activity_ts"], fpath.stat().st_mtime)
+            except OSError:
+                pass
+        return info
+
+    return info
+
+
+def format_repo_next(info: dict) -> str:
+    dirty_label = f"{info['dirty_count']} dirty" if info["dirty_count"] else "clean"
+    if info["status"] == "idle":
+        return f"{info['repo']} (branch: {info['branch']}, {dirty_label}) — no saved next step."
+
+    lines = [f"{info['repo']} (branch: {info['branch']}, {dirty_label}) [source: {info['source']}]"]
+    if info["updated"]:
+        lines.append(f"  Updated: {info['updated']}")
+    if info["last_completed"]:
+        lines.append(f"  Last:    {info['last_completed']}")
+    if info["next_skill"] and info["next_skill"] != "none":
+        lines.append(f"  Skill:   {info['next_skill']}")
+    if info["model"] or info["plan_mode"]:
+        model_str = info["model"] or "(not specified)"
+        plan_str = info["plan_mode"] or "No"
+        lines.append(f"  Model:   {model_str} | /plan: {plan_str}")
+    if info["prompt"]:
+        lines.append(f"  Prompt:  {info['prompt']}")
+    if info["read_first"]:
+        lines.append(f"  Read:    {info['read_first']}")
+    if info["waiting_on"]:
+        lines.append(f"  Waiting: {info['waiting_on']}")
+    for warn in info["warnings"]:
+        lines.append(f"  WARN:    {warn}")
+    return "\n".join(lines)
+
+
+def resolve_git_toplevel(path: Path) -> Path | None:
+    rc, out = run_git(path, "rev-parse", "--show-toplevel")
+    if rc == 0 and out:
+        return Path(out).resolve()
+    return None
+
+
+def find_child_git_repos(root: Path) -> list[Path]:
+    if not root.is_dir():
+        return []
+    repos: list[Path] = []
+    for entry in sorted(root.iterdir()):
+        if not entry.is_dir() or entry.name.startswith(".") or entry.name in NEXT_SKIP_REPOS:
+            continue
+        if (entry / ".git").exists():
+            repos.append(entry)
+    return repos
+
+
+def cmd_next(args: argparse.Namespace) -> int:
+    scan_all = args.all
+    target_repos: list[Path] = []
+
+    if args.dir and not scan_all:
+        raw_dir = Path(args.dir).expanduser().resolve()
+        if not raw_dir.is_dir():
+            sys.exit(f"Directory not found: {raw_dir}")
+        top = resolve_git_toplevel(raw_dir)
+        if top:
+            target_repos = [top]
+        else:
+            target_repos = find_child_git_repos(raw_dir)
+            scan_all = True
+    elif scan_all:
+        root = Path(args.dir).expanduser().resolve() if args.dir else CODE_ROOT
+        target_repos = find_child_git_repos(root)
+    else:
+        cwd = Path.cwd().resolve()
+        top = resolve_git_toplevel(cwd)
+        if top:
+            target_repos = [top]
+        else:
+            children = find_child_git_repos(cwd)
+            target_repos = children if children else find_child_git_repos(CODE_ROOT)
+            scan_all = True
+
+    results = [inspect_repo_next(repo) for repo in target_repos]
+
+    if args.json:
+        if not scan_all and len(results) == 1:
+            print(json.dumps(results[0], indent=2))
+        else:
+            results_sorted = sorted(
+                results,
+                key=lambda r: (0 if r["status"] == "active" else 1, -r["activity_ts"], r["repo"]),
+            )
+            print(json.dumps(results_sorted, indent=2))
+        return 0
+
+    if not scan_all and len(results) == 1:
+        log(format_repo_next(results[0]))
+        return 0
+
+    active = sorted(
+        (r for r in results if r["status"] == "active"),
+        key=lambda r: (-r["activity_ts"], r["repo"]),
+    )
+    idle = [r for r in results if r["status"] == "idle"]
+
+    if not active:
+        log(f"All caught up — no active next steps across {len(results)} repo(s).")
+        return 0
+
+    for idx, item in enumerate(active):
+        if idx > 0:
+            log("")
+        log(format_repo_next(item))
+    if idle:
+        log(f"\n({len(idle)} other repo(s) idle: {', '.join(r['repo'] for r in idle)})")
+    return 0
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(prog="wf", description="dev-workflow management CLI")
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -1036,6 +1402,12 @@ def main() -> int:
     p_doc = sub.add_parser("doctor", help="Check global harness sync and optional project parity")
     p_doc.add_argument("dir", nargs="?")
     p_doc.set_defaults(func=cmd_doctor)
+
+    p_next = sub.add_parser("next", help="Show saved next step, model hint, and prompt (0 tokens)")
+    p_next.add_argument("dir", nargs="?", help="Repo path (defaults to current git repo, or scans ~/code)")
+    p_next.add_argument("--all", action="store_true", help="Scan all repos under ~/code (or given dir)")
+    p_next.add_argument("--json", action="store_true", help="Output machine-readable JSON")
+    p_next.set_defaults(func=cmd_next)
 
     p_brief = sub.add_parser("brief", help="Manage cross-repo end-of-day briefs in ~/code/briefs")
     p_brief.add_argument("--init", action="store_true", help="Create ~/code/briefs/ and state file")

@@ -18,6 +18,10 @@ documentation and quality checks.
 3. **Build:** Start a fresh chat per PR. Branch off `dev`, run `pr-implement`,
    merge locally back into `dev`, and delete the branch. Use `quick-fix` for
    small daily bugs and `handoff` when switching harnesses or clearing context.
+   Every stage saves its `Next chat:` recommendation to `.plans/next.md`; run
+   `wf next` in a terminal to see which model/`/plan` to open, or run the
+   `continue` skill in a fresh chat to recap where you left off and pick up
+   after your OK.
 4. **Cooldown (once at cycle end):** Run `slop-audit` on the whole cycle diff,
    fix high-priority issues, run `retro` to convert friction into automated
    checks, and promote `dev -> testing -> main` with `release-promote`.
@@ -49,9 +53,9 @@ and `slop-audit`), and step down for routine implementation and mechanical work:
 dev-workflow/
 ├── global/RULES.md        # Shared rules synced to Claude, Codex, and Antigravity
 ├── hooks/                 # Claude Code hooks (context-size reminder)
-├── skills/                # 11 portable SKILL.md workflows (shared across all 3 harnesses)
+├── skills/                # 12 portable SKILL.md workflows (shared across all 3 harnesses)
 ├── scripts/
-│   ├── wf.py              # CLI: sync-global, init, adopt, doctor, update, brief
+│   ├── wf.py              # CLI: sync-global, init, adopt, doctor, update, next, brief
 │   ├── spec.py            # Configurable spec and backlog linter/reader
 │   └── loc_ratchet.py     # Flags newly grown source files over a line-count cap
 └── templates/
@@ -79,6 +83,10 @@ wf init ~/code/my-app --stack python-react
 
 # Fold an existing repo into the workflow (non-destructive)
 wf adopt ~/code/barista-assistant
+
+# Check what is next (and which model / /plan to pick) before opening a chat (0 tokens)
+wf next
+wf next --all
 
 # Run the end-of-day cross-repo brief (skips if nothing changed since last run)
 wf brief --context

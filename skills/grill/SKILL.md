@@ -30,7 +30,8 @@ concept, or architectural change. Skip it for small bug fixes (`quick-fix`).
      dev can follow).
    - Write an ADR in `docs/adr/NNN-<slug>.md` **only** for hard-to-reverse
      architectural or domain choices (skip ADRs for routine UI/feature details).
-5. **Stop before coding.** Summarize the settled decisions in 5–8 bullets and
-   print a `Next chat:` line (`Sonnet (High)` or `Gemini Neon (Medium/High)` |
-   `/plan: No`) above a harness-neutral one-line prompt (`Use the spec-author
-   skill ...`, no `/<skill>` or `$<skill>` prefix) for a fresh chat.
+5. **Stop before coding.** Summarize the settled decisions in 5–8 bullets,
+   save `.plans/next.md` for `spec-author`, and print a `Next chat:` line
+   (`Sonnet (High)` or `Gemini Neon (Medium/High)` | `/plan: No`) above a
+   harness-neutral one-line prompt (`Use the spec-author skill ...`, no
+   `/<skill>` or `$<skill>` prefix) for a fresh chat.
