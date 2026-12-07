@@ -40,6 +40,9 @@ against project repos and strictly bounded to protect subscription usage.
      and small options table if a decision is needed)
    - **Suggested Next Moves** (small 1–3 step sketch for tomorrow; label any
      item that should go through `grill` vs `quick-fix`)
+   - **Workflow Hygiene** *(only include if `wf brief --context` reported a
+     `Global wf doctor warnings` section; omit completely when clean)* — list
+     each warning and its suggested fix (usually `wf sync-global`).
    - **Open Questions** (≤ 4 crisp decisions for the user)
 4. **Update state.** Only after the file is saved, run:
    `wf brief --mark-done`

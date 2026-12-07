@@ -295,9 +295,11 @@ def sync_antigravity_defaults(settings_path: Path, home: Path, dry_run: bool) ->
 def resolve_plugin_install(
     plugin_key: str,
     fallback_cache_dir: Path | None = None,
+    home: Path | None = None,
 ) -> tuple[Path | None, bool]:
     """Return (install_path, has_user_scope) for an installed Claude plugin."""
-    installed_file = HOME / ".claude" / "plugins" / "installed_plugins.json"
+    h = home or HOME
+    installed_file = h / ".claude" / "plugins" / "installed_plugins.json"
     best_path: Path | None = None
     has_user_scope = False
 
@@ -330,8 +332,9 @@ def resolve_plugin_install(
     return best_path, has_user_scope
 
 
-def codex_plugin_installed(plugin_name: str) -> bool:
-    cache_dir = HOME / ".codex" / "plugins" / "cache" / plugin_name / plugin_name
+def codex_plugin_installed(plugin_name: str, home: Path | None = None) -> bool:
+    h = home or HOME
+    cache_dir = h / ".codex" / "plugins" / "cache" / plugin_name / plugin_name
     return cache_dir.is_dir() and any(p.is_dir() for p in cache_dir.iterdir())
 
 
@@ -620,146 +623,147 @@ def check_claude_global_automode(data: dict) -> str | None:
     return None
 
 
-def cmd_doctor(args: argparse.Namespace) -> int:
-    issues = 0
-    log("=== wf doctor: Global Harness Sync ===")
+def collect_global_doctor_results(home: Path | None = None) -> list[tuple[str, str]]:
+    """Run global harness sync checks and return a list of ('OK'|'WARN', message) tuples."""
+    h = home or HOME
+    results: list[tuple[str, str]] = []
     rules_src = (WORKFLOW_ROOT / "global" / "RULES.md").resolve()
     for label, path in (
-        ("Claude rules", HOME / ".claude" / "CLAUDE.md"),
-        ("Codex rules", HOME / ".codex" / "AGENTS.md"),
-        ("Antigravity rules", HOME / ".gemini" / "config" / "AGENTS.md"),
+        ("Claude rules", h / ".claude" / "CLAUDE.md"),
+        ("Codex rules", h / ".codex" / "AGENTS.md"),
+        ("Antigravity rules", h / ".gemini" / "config" / "AGENTS.md"),
     ):
         if path.is_symlink() and path.resolve() == rules_src:
-            log(f"  OK    {label}: {path}")
+            results.append(("OK", f"{label}: {path}"))
         else:
-            log(f"  WARN  {label}: {path} not linked to {rules_src}")
-            issues += 1
+            results.append(("WARN", f"{label}: {path} not linked to {rules_src}"))
 
     # Check global Claude settings (autoMode scope + Stop hook)
-    claude_settings = HOME / ".claude" / "settings.json"
+    claude_settings = h / ".claude" / "settings.json"
     if claude_settings.is_file():
         raw = claude_settings.read_text(encoding="utf-8")
         try:
             claude_data = json.loads(raw)
         except json.JSONDecodeError as exc:
-            log(f"  WARN  {claude_settings} has invalid JSON ({exc})")
-            issues += 1
+            results.append(("WARN", f"{claude_settings} has invalid JSON ({exc})"))
         else:
             if isinstance(claude_data, dict):
                 automode_warn = check_claude_global_automode(claude_data)
                 if automode_warn:
-                    log(f"  WARN  {automode_warn}")
-                    issues += 1
+                    results.append(("WARN", automode_warn))
                 elif "autoMode" in claude_data:
-                    log("  OK    Claude global autoMode configured")
+                    results.append(("OK", "Claude global autoMode configured"))
         if "wf-context-nudge.py" in raw:
-            log("  OK    Claude Stop context-nudge hook registered")
+            results.append(("OK", "Claude Stop context-nudge hook registered"))
         else:
-            log("  WARN  Claude Stop context-nudge hook not registered (run `wf sync-global`)")
-            issues += 1
+            results.append(("WARN", "Claude Stop context-nudge hook not registered (run `wf sync-global`)"))
 
-    codex_config = HOME / ".codex" / "config.toml"
+    codex_config = h / ".codex" / "config.toml"
     if codex_config.is_file():
         try:
             codex_data = tomllib.loads(codex_config.read_text(encoding="utf-8"))
         except tomllib.TOMLDecodeError as exc:
-            log(f"  WARN  {codex_config} has invalid TOML ({exc})")
-            issues += 1
+            results.append(("WARN", f"{codex_config} has invalid TOML ({exc})"))
         else:
             missing_codex = [k for k in CODEX_APPROVAL_DEFAULTS if k not in codex_data]
             if not missing_codex:
                 if all(codex_data.get(k) == v for k, v in CODEX_APPROVAL_DEFAULTS.items()):
                     summary = ", ".join(f'{k}="{v}"' for k, v in CODEX_APPROVAL_DEFAULTS.items())
-                    log(f"  OK    Codex approval defaults ({summary})")
+                    results.append(("OK", f"Codex approval defaults ({summary})"))
                 else:
                     current = ", ".join(f"{k}={codex_data.get(k)!r}" for k in CODEX_APPROVAL_DEFAULTS)
-                    log(f"  OK    Codex approval config (custom: {current})")
+                    results.append(("OK", f"Codex approval config (custom: {current})"))
             else:
-                log(
-                    f"  WARN  Codex approval defaults missing in {codex_config}: "
-                    f"{', '.join(missing_codex)} (run `wf sync-global`)"
+                results.append(
+                    (
+                        "WARN",
+                        f"Codex approval defaults missing in {codex_config}: "
+                        f"{', '.join(missing_codex)} (run `wf sync-global`)",
+                    )
                 )
-                issues += 1
     else:
-        log(f"  WARN  {codex_config} not found (run `wf sync-global` to set Codex approval defaults)")
-        issues += 1
+        results.append(("WARN", f"{codex_config} not found (run `wf sync-global` to set Codex approval defaults)"))
 
-    agy_settings = HOME / ".gemini" / "antigravity-cli" / "settings.json"
+    agy_settings = h / ".gemini" / "antigravity-cli" / "settings.json"
     if agy_settings.is_file():
         try:
             agy_data = json.loads(agy_settings.read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError) as exc:
-            log(f"  WARN  {agy_settings} has invalid JSON ({exc})")
-            issues += 1
+            results.append(("WARN", f"{agy_settings} has invalid JSON ({exc})"))
         else:
             if not isinstance(agy_data, dict):
-                log(f"  WARN  {agy_settings} root must be a JSON object")
-                issues += 1
+                results.append(("WARN", f"{agy_settings} root must be a JSON object"))
             else:
                 missing_agy = [k for k in ANTIGRAVITY_SCALAR_DEFAULTS if k not in agy_data]
                 perms = agy_data.get("permissions")
                 deny_list = perms.get("deny", []) if isinstance(perms, dict) else []
                 if not isinstance(deny_list, list):
                     deny_list = []
-                default_denies = antigravity_default_deny_rules(HOME)
+                default_denies = antigravity_default_deny_rules(h)
                 missing_denies = [r for r in default_denies if r not in deny_list]
 
                 if not missing_agy and not missing_denies:
                     if all(agy_data.get(k) == v for k, v in ANTIGRAVITY_SCALAR_DEFAULTS.items()):
-                        log(
-                            f'  OK    Antigravity defaults (agentMode="auto", sandbox on, '
-                            f"{len(deny_list)} deny guardrail(s))"
+                        results.append(
+                            (
+                                "OK",
+                                f'Antigravity defaults (agentMode="auto", sandbox on, '
+                                f"{len(deny_list)} deny guardrail(s))",
+                            )
                         )
                     else:
                         current = ", ".join(f"{k}={agy_data.get(k)!r}" for k in ANTIGRAVITY_SCALAR_DEFAULTS)
-                        log(f"  OK    Antigravity config (custom: {current}; {len(deny_list)} deny guardrail(s))")
+                        results.append(("OK", f"Antigravity config (custom: {current}; {len(deny_list)} deny guardrail(s))"))
                 else:
                     gaps: list[str] = []
                     if missing_agy:
                         gaps.append(f"keys: {', '.join(missing_agy)}")
                     if missing_denies:
                         gaps.append(f"{len(missing_denies)} deny guardrail(s)")
-                    log(
-                        f"  WARN  Antigravity defaults/guardrails missing in {agy_settings} "
-                        f"({'; '.join(gaps)}; run `wf sync-global`)"
+                    results.append(
+                        (
+                            "WARN",
+                            f"Antigravity defaults/guardrails missing in {agy_settings} "
+                            f"({'; '.join(gaps)}; run `wf sync-global`)",
+                        )
                     )
-                    issues += 1
     else:
-        log(f"  WARN  {agy_settings} not found (run `wf sync-global` to set Antigravity defaults & guardrails)")
-        issues += 1
+        results.append(
+            ("WARN", f"{agy_settings} not found (run `wf sync-global` to set Antigravity defaults & guardrails)")
+        )
 
     skills = sorted(p.name for p in (WORKFLOW_ROOT / "skills").iterdir() if (p / "SKILL.md").is_file())
     for label, sroot in (
-        ("Claude skills", HOME / ".claude" / "skills"),
-        ("Codex skills", HOME / ".codex" / "skills"),
-        ("Antigravity skills", HOME / ".gemini" / "config" / "skills"),
+        ("Claude skills", h / ".claude" / "skills"),
+        ("Codex skills", h / ".codex" / "skills"),
+        ("Antigravity skills", h / ".gemini" / "config" / "skills"),
     ):
         missing = [s for s in skills if not (sroot / s).is_symlink()]
         if not missing:
-            log(f"  OK    {label}: all {len(skills)} skills linked")
+            results.append(("OK", f"{label}: all {len(skills)} skills linked"))
         else:
-            log(f"  WARN  {label}: missing {len(missing)} ({', '.join(missing[:4])}...)")
-            issues += 1
+            results.append(("WARN", f"{label}: missing {len(missing)} ({', '.join(missing[:4])}...)"))
 
     # Third-party plugin parity (ponytail + core caveman)
     ponytail_path, ponytail_user = resolve_plugin_install(
         "ponytail@ponytail",
-        HOME / ".codex" / "plugins" / "cache" / "ponytail" / "ponytail",
+        h / ".codex" / "plugins" / "cache" / "ponytail" / "ponytail",
+        home=h,
     )
     if ponytail_user:
-        log(f"  OK    Claude plugin ponytail@ponytail (user scope, {ponytail_path.name if ponytail_path else '?'})")
+        results.append(("OK", f"Claude plugin ponytail@ponytail (user scope, {ponytail_path.name if ponytail_path else '?'})"))
     else:
-        log("  WARN  Claude plugin ponytail@ponytail not installed at user scope (run: claude plugin install ponytail@ponytail --scope user)")
-        issues += 1
+        results.append(
+            ("WARN", "Claude plugin ponytail@ponytail not installed at user scope (run: claude plugin install ponytail@ponytail --scope user)")
+        )
 
-    if codex_plugin_installed("ponytail"):
-        log("  OK    Codex plugin ponytail@ponytail installed")
+    if codex_plugin_installed("ponytail", home=h):
+        results.append(("OK", "Codex plugin ponytail@ponytail installed"))
     else:
-        log("  WARN  Codex plugin ponytail@ponytail not installed (run: codex plugin add ponytail@ponytail)")
-        issues += 1
+        results.append(("WARN", "Codex plugin ponytail@ponytail not installed (run: codex plugin add ponytail@ponytail)"))
 
     if ponytail_path:
-        agy_skills = HOME / ".gemini" / "config" / "skills"
+        agy_skills = h / ".gemini" / "config" / "skills"
         stale = [
             name
             for name in PONYTAIL_SKILLS
@@ -769,27 +773,35 @@ def cmd_doctor(args: argparse.Namespace) -> int:
             )
         ]
         if not stale:
-            log(f"  OK    Antigravity ponytail bridge: all {len(PONYTAIL_SKILLS)} skills current ({ponytail_path.name})")
+            results.append(("OK", f"Antigravity ponytail bridge: all {len(PONYTAIL_SKILLS)} skills current ({ponytail_path.name})"))
         else:
-            log(f"  WARN  Antigravity ponytail bridge: missing/stale {', '.join(stale)} (run: wf sync-global)")
-            issues += 1
+            results.append(("WARN", f"Antigravity ponytail bridge: missing/stale {', '.join(stale)} (run: wf sync-global)"))
 
-    caveman_path, caveman_user = resolve_plugin_install("caveman@caveman")
+    caveman_path, caveman_user = resolve_plugin_install("caveman@caveman", home=h)
     if caveman_user and caveman_path:
-        log(f"  OK    Claude plugin caveman@caveman (user scope, {caveman_path.name})")
+        results.append(("OK", f"Claude plugin caveman@caveman (user scope, {caveman_path.name})"))
         caveman_src = (caveman_path / "skills" / "caveman").resolve()
         for label, link in (
-            ("Codex caveman bridge", HOME / ".codex" / "skills" / "caveman"),
-            ("Antigravity caveman bridge", HOME / ".gemini" / "config" / "skills" / "caveman"),
+            ("Codex caveman bridge", h / ".codex" / "skills" / "caveman"),
+            ("Antigravity caveman bridge", h / ".gemini" / "config" / "skills" / "caveman"),
         ):
             if link.is_symlink() and link.resolve() == caveman_src:
-                log(f"  OK    {label}: current ({caveman_path.name})")
+                results.append(("OK", f"{label}: current ({caveman_path.name})"))
             else:
-                log(f"  WARN  {label}: missing/stale (run: wf sync-global)")
-                issues += 1
+                results.append(("WARN", f"{label}: missing/stale (run: wf sync-global)"))
     else:
-        log("  WARN  Claude plugin caveman@caveman not installed at user scope")
-        issues += 1
+        results.append(("WARN", "Claude plugin caveman@caveman not installed at user scope"))
+
+    return results
+
+
+def cmd_doctor(args: argparse.Namespace) -> int:
+    issues = 0
+    log("=== wf doctor: Global Harness Sync ===")
+    for level, msg in collect_global_doctor_results():
+        log(f"  {level:<5} {msg}")
+        if level == "WARN":
+            issues += 1
 
     if args.dir:
         repo = Path(args.dir).expanduser().resolve()
@@ -1187,6 +1199,11 @@ def cmd_brief(args: argparse.Namespace) -> int:
                     log(f"  {df}")
             if r["active_plans"]:
                 log("Recently updated .plans/: " + ", ".join(r["active_plans"]))
+        doctor_warnings = [msg for level, msg in collect_global_doctor_results() if level == "WARN"]
+        if doctor_warnings:
+            log(f"\n## Global wf doctor warnings ({len(doctor_warnings)})")
+            for warning in doctor_warnings:
+                log(f"  - {warning}")
         return 0
 
     if args.run:
