@@ -1,23 +1,32 @@
 ---
 name: spec-author
 description: >-
-  Draft or amend a structured specification under docs/specs/ with numbered
-  behavior IDs, acceptance checks, and scripts/spec.py lint verification.
+  Draft or amend one or more structured specifications under docs/specs/ (from
+  .plans/grill-notes.md or a direct prompt) with numbered behavior IDs,
+  acceptance checks, and scripts/spec.py lint verification.
 ---
 
 # Spec Author
 
-Use this skill to turn a settled design or backlog item into a formal spec
-before implementation starts.
+Use this skill to turn settled design decisions (from `.plans/grill-notes.md`
+or a direct prompt) into formal Draft specs before implementation starts. You
+can draft a single spec or a small batch of grilled features (one spec file per
+feature) in one chat.
 
 ## Steps
 
-1. **Check existing context.** Read `docs/specs/_template.md`,
-   `docs/specs/000-overview.md`, and any neighboring specs via
-   `python3 scripts/spec.py show <ID> -s Behavior` (avoid reading whole files
-   when one section is enough).
-2. **Draft or amend the spec.** Place new specs in the matching folder under
-   `docs/specs/` (for example `core/C-<NAME>.md`, `features/F-<NAME>.md`).
+1. **Check existing context.**
+   - If `.plans/grill-notes.md` exists (or is referenced in `.plans/next.md` or
+     the user's prompt), read it first so every settled decision carries over
+     verbatim without re-asking.
+   - Read `docs/specs/_template.md`, `docs/specs/000-overview.md`, and any
+     neighboring specs via `python3 scripts/spec.py show <ID> -s Behavior`
+     (avoid reading whole files when one section is enough).
+2. **Draft or amend one spec file per feature.**
+   - Work in dependency order (foundational features first) so later specs can
+     cross-reference earlier behavior IDs cleanly.
+   - Place each spec in the matching folder under `docs/specs/` (for example
+     `core/C-<NAME>.md`, `features/F-<NAME>.md`).
    - Set `Status: Draft`. **Only the human moves a spec to `Approved`.**
    - Write numbered, testable behaviors (`<NAME>-1: ...`) with concrete inputs,
      outputs, and error cases.
@@ -26,13 +35,17 @@ before implementation starts.
    - Use plain, concrete language a junior developer can read without guessing.
 3. **Never guess.** Put unresolved user-facing or domain questions under
    `## Open questions` and flag them clearly for the user.
-4. **Keep indexes in sync.** Update `docs/specs/000-overview.md` and link the
-   backlog entry in `docs/backlog.md` if applicable.
-5. **Validate.** Run `python3 scripts/spec.py lint` and fix any format errors.
-6. **Exit cleanly.** List the open questions (if any), ask the user to review
-   and approve the spec, save `.plans/next.md` (with `Waiting on: human review
-   and approval of <spec path>`), and print a `Next chat:` line (`Sonnet (High)`
-   or `Gemini Neon (Medium/High)` | `/plan: No`) above a harness-neutral
-   one-line prompt (`Use the cycle-plan skill ...` or `Use the pr-implement
-   skill ...`, no `/<skill>` or `$<skill>` prefix) for a fresh chat once
-   approved.
+4. **Keep indexes in sync.** Update `docs/specs/000-overview.md` and link each
+   matching backlog entry in `docs/backlog.md` (or `BACKLOG.md`) if applicable.
+5. **Validate and clean up scratch notes.**
+   - Run `python3 scripts/spec.py lint` and fix any format errors.
+   - Once all features from `.plans/grill-notes.md` are captured in their Draft
+     specs, delete `.plans/grill-notes.md` (or remove only the completed
+     sections if some items were intentionally left for later).
+6. **Exit cleanly.** List all drafted/amended spec paths and any open
+   questions, ask the user to review and approve them, save `.plans/next.md`
+   (with `Waiting on: human review and approval of <spec path(s)>`), and print
+   a `Next chat:` line (`Sonnet (High)` or `Gemini Neon (Medium/High)` |
+   `/plan: No`) above a harness-neutral one-line prompt
+   (`Use the cycle-plan skill ...` or `Use the pr-implement skill ...`, no
+   `/<skill>` or `$<skill>` prefix) for a fresh chat once approved.

@@ -10,15 +10,18 @@ documentation and quality checks.
 ## Workflow overview (Shape Up Cycles)
 
 1. **Shape (`L` / ambiguous `M` work):**
-   - **`grill`:** Clarify open decisions before writing specs or code. You can
-     paste a mixed checklist of bugs and rough ideas (for example from Org-mode)
-     straight into `grill`—it sorts `quick-fix` bugs from feature clusters
-     first, parks deferred items in `docs/backlog.md` (or `BACKLOG.md`), and
-     interviews one focused feature or cluster at a time. Records agreed terms
-     in `docs/glossary.md` and hard-to-reverse choices in `docs/adr/`.
-   - **`spec-author`:** Turn the settled decisions into a structured spec under
-     `docs/specs/` with numbered behavior IDs and acceptance checks, then review
-     and mark it `Approved`.
+   - **`grill`:** Clarify open decisions before writing specs or code. If you
+     don't name features upfront, `grill` checks the backlog and asks what you
+     want to shape; if you paste a mixed checklist (for example from Org-mode),
+     it sorts out `quick-fix` bugs and parks deferred items in `docs/backlog.md`
+     (or `BACKLOG.md`). You can grill a handful of features sequentially in one
+     chat—each settled feature is saved to `.plans/grill-notes.md` (with agreed
+     terms in `docs/glossary.md` and hard-to-reverse choices in `docs/adr/`).
+   - **`spec-author`:** In a fresh chat, reads `.plans/grill-notes.md` and
+     drafts/amends one structured spec per feature under `docs/specs/` (with
+     numbered behavior IDs, acceptance checks, and `scripts/spec.py lint`),
+     cleans up `.plans/grill-notes.md`, and waits for you to review and mark
+     the specs `Approved`.
 2. **Plan (only when starting a cycle):**
    - **`cycle-plan`:** Break approved specs into 3–8 small vertical PRs (local
      scoped slices, not GitHub Pull Requests) inside `.plans/cycle-current.md`.
