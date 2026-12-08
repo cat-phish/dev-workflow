@@ -1,5 +1,9 @@
 # Workflow changes
 
+- `wf init` and `wf adopt` ask where manual release testing happens when they
+  create `.workflow.toml` in a terminal. Scripts can pass `--manual-test-target
+  local-dev` or `--manual-test-target testing-branch`. Without a selection,
+  release promotion uses branch detection.
 - Release promotion reads the repo's manual test target from `.workflow.toml`.
   A repo tested from `dev` on its own machine can use `local-dev` even when it
   has a `testing` branch.

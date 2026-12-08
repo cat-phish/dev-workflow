@@ -5,8 +5,8 @@ Stdlib only (Python 3.11+).
 
 Subcommands:
     wf sync-global [--dry-run] [--no-hook]
-    wf init <dir> --stack <python-react|ts-monorepo|node|minimal> [--name <name>]
-    wf adopt <dir> [--dry-run]
+    wf init <dir> --stack <python-react|ts-monorepo|node|minimal> [--name <name>] [--manual-test-target TARGET]
+    wf adopt <dir> [--dry-run] [--manual-test-target TARGET]
     wf doctor [dir]
     wf update <dir> [--dry-run]
     wf models [light|standard|deep] [--hint TEXT]
@@ -32,6 +32,7 @@ import tomllib
 from pathlib import Path
 
 WORKFLOW_VERSION = 1
+MANUAL_TEST_TARGETS = {"1": "local-dev", "2": "testing-branch"}
 WORKFLOW_ROOT = Path(__file__).resolve().parent.parent
 HOME = Path.home()
 CODE_ROOT = Path(os.environ.get("WF_CODE_ROOT", str(HOME / "code"))).resolve()
@@ -471,8 +472,32 @@ def ensure_gitignore_line(repo: Path, line: str, dry_run: bool) -> str:
     return f"  append  {line!r} to {gi}"
 
 
-def workflow_toml_content(project_name: str, stack: str, specs_dir: str = "docs/specs", backlog: str = "docs/backlog.md") -> str:
-    return (
+def choose_manual_test_target(manifest: Path, args: argparse.Namespace) -> str | None:
+    if manifest.exists() or args.manual_test_target or args.dry_run or not sys.stdin.isatty():
+        return args.manual_test_target
+
+    log("Where do you manually test releases?")
+    log("  1. Run dev on the machine that hosts the app (local-dev)")
+    log("  2. Use a separate testing environment (testing-branch)")
+    while True:
+        try:
+            answer = input("Choose 1 or 2: ").strip()
+        except (EOFError, KeyboardInterrupt):
+            sys.exit("\nSetup cancelled.")
+        if answer in MANUAL_TEST_TARGETS:
+            return MANUAL_TEST_TARGETS[answer]
+        log("Enter 1 or 2 to choose a manual test target.")
+
+
+def workflow_toml_content(
+    project_name: str,
+    stack: str,
+    specs_dir: str = "docs/specs",
+    backlog: str = "docs/backlog.md",
+    *,
+    manual_test_target: str | None = None,
+) -> str:
+    content = (
         f'version = {WORKFLOW_VERSION}\n'
         f'project = "{project_name}"\n'
         f'stack = "{stack}"\n'
@@ -484,12 +509,17 @@ def workflow_toml_content(project_name: str, stack: str, specs_dir: str = "docs/
         f'[ratchet]\n'
         f'max_lines = 600\n'
     )
+    if manual_test_target is not None:
+        content += f'\n[release]\nmanual_test_target = "{manual_test_target}"\n'
+    return content
 
 
 def cmd_init(args: argparse.Namespace) -> int:
     target = Path(args.dir).expanduser().resolve()
     name = args.name or target.name
     dry = args.dry_run
+    manifest = target / ".workflow.toml"
+    manual_test_target = choose_manual_test_target(manifest, args)
     replacements = {
         "PROJECT_NAME": name,
         "TODAY": dt.date.today().isoformat(),
@@ -520,7 +550,8 @@ def cmd_init(args: argparse.Namespace) -> int:
         log(write_if_missing(target / "scripts" / script_name, src_script.read_text(encoding="utf-8"), dry, executable=True))
 
     # .workflow.toml
-    log(write_if_missing(target / ".workflow.toml", workflow_toml_content(name, args.stack), dry))
+    content = workflow_toml_content(name, args.stack, manual_test_target=manual_test_target)
+    log(write_if_missing(manifest, content, dry))
 
     # Symlinks for Claude compatibility
     if not dry:
@@ -552,6 +583,8 @@ def cmd_adopt(args: argparse.Namespace) -> int:
         sys.exit(f"Directory not found: {target}")
     dry = args.dry_run
     name = target.name
+    manifest = target / ".workflow.toml"
+    manual_test_target = choose_manual_test_target(manifest, args)
     log(f"=== wf adopt {target} ({'DRY RUN' if dry else 'APPLY'}) ===")
 
     # Detect existing specs/backlog paths so adopt doesn't break existing repos
@@ -570,7 +603,8 @@ def cmd_adopt(args: argparse.Namespace) -> int:
     elif (target / "package.json").is_file():
         stack = "node"
 
-    log(write_if_missing(target / ".workflow.toml", workflow_toml_content(name, stack, specs_dir, backlog), dry))
+    content = workflow_toml_content(name, stack, specs_dir, backlog, manual_test_target=manual_test_target)
+    log(write_if_missing(manifest, content, dry))
     for script_name in ("spec.py", "loc_ratchet.py"):
         src_script = WORKFLOW_ROOT / "scripts" / script_name
         log(write_if_missing(target / "scripts" / script_name, src_script.read_text(encoding="utf-8"), dry, executable=True))
@@ -1753,6 +1787,12 @@ def main() -> int:
     p_adopt.add_argument("dir")
     p_adopt.add_argument("--dry-run", action="store_true")
     p_adopt.set_defaults(func=cmd_adopt)
+
+    for setup_parser in (p_init, p_adopt):
+        setup_parser.add_argument(
+            "--manual-test-target", choices=tuple(MANUAL_TEST_TARGETS.values()),
+            help="Set the manual release test target when creating .workflow.toml",
+        )
 
     p_update = sub.add_parser("update", help="Update managed shared scripts in an adopted repo")
     p_update.add_argument("dir")
