@@ -66,21 +66,18 @@ documentation and quality checks.
 
 ## Model & Reasoning Guide
 
-Spend your strongest model on short, high-leverage chats (`grill`, hard PRs,
-and `slop-audit`), and step down for routine implementation and mechanical work:
+Run `wf models` for the current model and reasoning effort recommendations for
+Claude Code, Codex, and Antigravity.
 
-| Stage / Skill | Recommended Model & Effort | `/plan` | Notes |
-|---|---|---|---|
-| **`grill`** | **Opus (High)** *(alt: Gemini Carbon High)* | No | Short chat, highest leverage—catches boundary mistakes before code exists |
-| **`spec-author`** | **Sonnet (High)** *(Opus High for tricky security/concurrency)* | No | Crisp behavior IDs, interfaces, and acceptance checks |
-| **`cycle-plan`** | **Sonnet (High)** or **Gemini Neon (Medium/High)** | No | Slices approved specs into vertical PRs with model hints |
-| **`pr-implement`** *(hard/risky)* | **Opus (High)** *(alt: Gemini Carbon High for backend/SQL/async)* | **Yes** | Concurrency, transactions, security boundaries, multi-file refactors |
-| **`pr-implement`** *(normal)* | **Sonnet (High)** or **Gemini Neon (Medium/High)** | No | Standard API + React/TS features and scoped bug fixes |
-| **`pr-implement`** *(cleanup)* | **GPT / Codex (Medium)** or **Gemini Hydrogen / lightweight** | No | Dead-code removal, test dedup, mechanical refactors, doc/spec sync |
-| **`quick-fix`** | **Sonnet (Medium/High)** or **GPT / Codex (Medium)** | No | Fast root-cause + test + minimal fix (lighter tier for 1-liners) |
-| **`slop-audit` / `security-audit`** | **Opus (High)** or **Gemini Carbon (High)** | No | Prefer a different model family than the one that wrote most of the cycle's PRs |
-| **`retro`** | **Sonnet (Medium)** | No | Turns recurring friction into automated checks and skill updates |
-| **`release-promote` / `handoff` / `next` / `daily-brief`** | **Sonnet (Low/Medium)** or **Gemini Hydrogen / lightweight** | No | Mechanical git, checklist, bookmark, and summary tasks |
+- **Light** fits mechanical cleanup, handoff summaries, and focused searches.
+- **Standard** fits routine implementation, scoped fixes, settled specs, cycle
+  planning, routine reviews, and retrospectives.
+- **Deep** fits design grilling, cross-service bugs with an unclear cause,
+  changes to transaction or permission boundaries, and broad audits.
+
+Use Plan mode when you want to review the approach before edits begin.
+`wf next` shows the saved model hint and Plan mode recommendation when available.
+See the [workflow model guide](docs/README.md) for details.
 
 ## Layout
 
@@ -90,7 +87,7 @@ dev-workflow/
 ├── hooks/                 # Claude Code hooks (context-size reminder)
 ├── skills/                # 12 portable SKILL.md workflows (shared across all 3 harnesses)
 ├── scripts/
-│   ├── wf.py              # CLI: sync-global, init, adopt, doctor, update, next, brief
+│   ├── wf.py              # CLI: sync-global, init, adopt, doctor, update, models, next, brief
 │   ├── spec.py            # Configurable spec and backlog linter/reader
 │   └── loc_ratchet.py     # Flags newly grown source files over a line-count cap
 ├── templates/
@@ -120,7 +117,8 @@ wf init ~/code/my-app --stack python-react
 # Fold an existing repo into the workflow (non-destructive)
 wf adopt ~/code/barista-assistant
 
-# Check what is next (and which model / /plan to pick) before opening a chat (0 tokens)
+# Look up model recommendations and check what is next before opening a chat
+wf models
 wf next
 wf next --all
 
@@ -200,3 +198,8 @@ WF_BRIEF_HARNESS=codex
 WF_BRIEF_IDLE_MINUTES=60
 WF_BRIEF_MAX_TURNS=12
 ```
+
+`wf brief --run` uses `--model` first, then `WF_BRIEF_MODEL`. Without an
+override, Claude uses `sonnet` and Codex uses its configured model. If you
+installed an older copy of the service, [refresh it](docs/README.md#daily-brief-model)
+before switching the timer to Codex so it drops the old Sonnet override.
