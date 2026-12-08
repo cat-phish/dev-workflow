@@ -40,7 +40,9 @@ step without copy-pasting prompts or digging through old chat history.
         and changed files and ask how to proceed.
       - Draft specs (`Status: Draft`) in `docs/specs/` -> list specs waiting for
         human review and approval.
-      - Clean `dev` ahead of `testing` or `main` -> suggest `release-promote`.
+      - Clean `dev` ahead of the release base -> suggest `release-promote`.
+        Resolve the base using the test target rules in that skill before
+        choosing the branch to compare.
       - Nothing pending -> say the repo looks caught up and list the top 3–5
         items from `docs/backlog.md` (or `.workflow.toml`'s `specs.backlog`) if
         present.
@@ -53,6 +55,9 @@ step without copy-pasting prompts or digging through old chat history.
      the gate is now cleared or still waiting.
    - If the current git branch or uncommitted changes conflict with the
      bookmark, call that out clearly.
+   - If a `release-promote` bookmark names a testing branch or environment,
+     check it against the test target rules in that skill and correct stale
+     release instructions.
 4. **Check model, effort, and `/plan` match.**
    - For the resolved task, show an option for each of Claude Code, Codex, and
      Antigravity. Use the three choices in the saved hint when present. For an

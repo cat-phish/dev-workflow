@@ -9,10 +9,19 @@ description: >-
 
 Manages release promotion safely without cherry-picking features out of order.
 
-## Detect Branch Pipeline First
-Check whether the repo has a `testing` branch (`git show-ref --verify refs/heads/testing` or `refs/remotes/origin/testing`):
-- **Has `testing` branch:** Use **Mode 1 (`dev -> testing`)** and **Mode 2 (`testing -> main`)**.
-- **No `testing` branch** (local / single-VM apps tested directly on this machine): Use **Mode 3 (Direct `dev -> main`)**.
+## Resolve the Repo's Manual Test Target
+
+Read `[release].manual_test_target` in the repo's `.workflow.toml` before
+choosing a branch range or preparing a release prompt.
+
+- `local-dev` uses **Mode 3**. Run the `dev` checkout on the machine that
+  hosts the app and smoke-test that instance before promoting `dev` to `main`.
+  This setting takes precedence over existing local and remote `testing` refs.
+- `testing-branch` uses **Modes 1 and 2**. Do the brief local smoke test first,
+  then use the environment running `testing` for release QA.
+- If the setting is absent, check `refs/heads/testing` and
+  `refs/remotes/origin/testing` with `git show-ref --verify`. Use Modes 1 and 2
+  if either ref exists. Otherwise use Mode 3.
 
 ## Mode 1 — Promote `dev` to `testing`
 1. **Run full checks on `dev`** (all tests, builds, linters, `spec.py lint`).
@@ -50,7 +59,7 @@ Check whether the repo has a `testing` branch (`git show-ref --verify refs/heads
    `docs/testing-checklist.md` and remove `.plans/next.md` (and any stale
    `.plans/handoff.md`) if present.
 
-## Mode 3 — Direct `dev` to `main` (Repos Without `testing`)
+## Mode 3 — Test `dev` locally and promote directly to `main`
 1. **Run full checks on `dev`** (all tests, builds, linters, `spec.py lint`).
 2. **Inspect range & brief local manual smoke test:** Run
    `git log --oneline main..dev`. Give the user a short 3–5 item manual check

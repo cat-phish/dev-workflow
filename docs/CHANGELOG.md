@@ -1,5 +1,8 @@
 # Workflow changes
 
+- Release promotion reads the repo's manual test target from `.workflow.toml`.
+  A repo tested from `dev` on its own machine can use `local-dev` even when it
+  has a `testing` branch.
 - Retired the Claude Code transcript-size reminder. Existing hook links run
   silently, and `wf sync-global` removes the old entry from Claude settings.
 - Model recommendations now account for verification across processes or
