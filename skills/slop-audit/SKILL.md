@@ -11,6 +11,8 @@ Run this **once** in a fresh chat at the end of a build cycle. Stay **read-only*
 against source code—report findings first so fixes land cleanly. Cooldown is a
 single pass: Cooldown cleanup fixes use `quick-fix` and must **never** create a
 new `.plans/cycle-current.md`, a new feature spec, or a second `slop-audit`.
+For the audit, prefer a Deep-tier model from a different family than the model
+that implemented most of the cycle.
 
 ## Steps
 
@@ -49,7 +51,8 @@ new `.plans/cycle-current.md`, a new feature spec, or a second `slop-audit`.
    - Ready-to-paste backlog lines for deferred items so they are not lost when
      `.plans/` is cleaned up.
 5. **Exit cleanly.** Save `.plans/next.md` and print a fresh-chat `Next chat:`
-   prompt (with model hint):
+   prompt with the full output of `wf models standard` and `/plan: No` for
+   either follow-up:
    - If there are `Fix now` items: use `quick-fix` to land the single Cooldown
      cleanup PR and copy deferred items into the backlog, then proceed straight
      to `retro` (do not run a second `slop-audit`).

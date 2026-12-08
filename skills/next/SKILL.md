@@ -56,7 +56,8 @@ step without copy-pasting prompts or digging through old chat history.
 4. **Check model, effort, and `/plan` match.**
    - Compare your current model, reasoning effort, and `/plan` mode (when
      exposed by the harness) against the recommended `Model` and `Plan mode` in
-     `.plans/next.md` (or `.plans/cycle-current.md`).
+     `.plans/next.md` (or `.plans/cycle-current.md`). Any listed model and
+     effort pair is a match.
    - If mismatched, highlight the mismatch clearly in the recap and let the user
      know they can **switch model, effort, or `/plan` right here** (for example
      via `/model` or `/plan`) before replying `yes`, or switch to another
@@ -97,7 +98,7 @@ can read it reliably:
 - **Branch:** <branch> (at `<short-sha>`)
 - **Last completed:** <1-line summary of what just finished>
 - **Next skill:** <skill-name | none>
-- **Model:** <Model (Effort)> (alt: <Alt>)
+- **Model:** <saved hint or full wf models output for the chosen tier>
 - **Plan mode:** Yes | No
 - **Prompt:** <harness-neutral one-line prompt>
 - **Read first:** <comma-separated file paths, or none>

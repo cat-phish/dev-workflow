@@ -163,6 +163,7 @@ class TestWfNext(unittest.TestCase):
             )
             info = wf.inspect_repo_next(repo)
             self.assertEqual(info["next_skill"], "slop-audit")
+            self.assertEqual(info["model"], self.model_hint("deep"))
 
             # Audit exists -> retro.
             audits = plans / "audits"
@@ -170,6 +171,33 @@ class TestWfNext(unittest.TestCase):
             (audits / "2026-12-06-cycle-audit.md").write_text("# Audit\n", encoding="utf-8")
             info = wf.inspect_repo_next(repo)
             self.assertEqual(info["next_skill"], "retro")
+            self.assertEqual(info["model"], self.model_hint("standard"))
+
+    def model_hint(self, tier: str) -> str:
+        return subprocess.check_output(
+            [sys.executable, str(WORKFLOW_ROOT / "scripts" / "wf.py"), "models", tier],
+            text=True,
+        ).strip()
+
+    def test_three_harness_hint_round_trips_in_text_and_json(self) -> None:
+        hint = self.model_hint("standard")
+        self.assertEqual(
+            hint,
+            "Claude Code: Sonnet 5.5 (Medium), Codex: GPT-6.2 Sol (Medium), Antigravity: Gemini 4 Neon (Medium)",
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = init_temp_repo(Path(tmp), "demo")
+            plans = repo / ".plans"
+            plans.mkdir()
+            (plans / "cycle-current.md").write_text(
+                f"### PR 1 — First\n- **Status:** todo\n- **Model hint & /plan:** {hint} | No\n",
+                encoding="utf-8",
+            )
+            command = [sys.executable, str(WORKFLOW_ROOT / "scripts" / "wf.py"), "next", str(repo)]
+            self.assertIn(f"{hint} | /plan: No", subprocess.check_output(command, text=True))
+            info = json.loads(subprocess.check_output([*command, "--json"], text=True))
+            self.assertEqual(info["model"], hint)
+            self.assertEqual(info["plan_mode"], "No")
 
     def test_idle_repo(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

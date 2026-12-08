@@ -28,13 +28,14 @@ handing work to another harness (Claude, Codex, or Antigravity).
      repeat them.
    - **Recommended next chat:** model, reasoning effort, and `/plan` flag (copy
      from the active PR's `Model hint & /plan` line in `.plans/cycle-current.md`
-     if present).
+     if present). If there is no saved hint, use `wf models <tier>` for the
+     task the next chat will resume.
 4. **Save `.plans/next.md` and print the next-chat handoff.** Write
    `.plans/next.md` (with `Read first: .plans/handoff.md` and the same model,
    `/plan`, skill, and prompt), then print the model/effort/`/plan` header
    right above a 1-line resume prompt the user can paste into a fresh chat (or
    resume with `Use the next skill`):
    ```text
-   Next chat: <Model (Effort)> (alt: <Alt>) | /plan: Yes/No
+   Next chat: <saved hint or wf models output> | /plan: Yes/No
    Resume from .plans/handoff.md (and .plans/cycle-current.md if present). Follow AGENTS.md.
    ```

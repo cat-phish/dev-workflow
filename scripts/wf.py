@@ -9,6 +9,7 @@ Subcommands:
     wf adopt <dir> [--dry-run]
     wf doctor [dir]
     wf update <dir> [--dry-run]
+    wf models [light|standard|deep]
     wf next [dir] [--all] [--json]
     wf brief (--init | --context | --mark-done | --run) [options]
 """
@@ -38,6 +39,11 @@ BRIEFS_ROOT = Path(os.environ.get("WF_BRIEFS_ROOT", str(CODE_ROOT / "briefs"))).
 BRIEFS_STATE = BRIEFS_ROOT / ".state.json"
 
 DEFAULT_BRIEF_IGNORE = ["briefs", "dev-workflow"]
+MODEL_HINTS = {
+    "light": "Claude Code: Haiku 5.5 (Low), Codex: GPT-6 Luna (High), Antigravity: Gemini 4 Hydrogen (Low)",
+    "standard": "Claude Code: Sonnet 5.5 (Medium), Codex: GPT-6.2 Sol (Medium), Antigravity: Gemini 4 Neon (Medium)",
+    "deep": "Claude Code: Opus 5.5 (High), Codex: GPT-6.2 Astra (High), Antigravity: Gemini 4 Carbon (High)",
+}
 CODEX_APPROVAL_DEFAULTS = {
     "approval_policy": "on-request",
     "approvals_reviewer": "auto_review",
@@ -1239,7 +1245,9 @@ def cmd_brief(args: argparse.Namespace) -> int:
                 f"write a plain-language brief (under 180 lines, junior-dev readable) to {target}, "
                 "and finish by running `wf brief --mark-done`. Never edit project code."
             )
+            model = args.model
             if args.harness == "claude":
+                model = model or "sonnet"
                 cmd = [
                     "claude",
                     "-p",
@@ -1247,24 +1255,23 @@ def cmd_brief(args: argparse.Namespace) -> int:
                     "--max-turns",
                     str(args.max_turns),
                     "--model",
-                    args.model,
+                    model,
                     "--allowedTools",
                     "Read,Grep,Glob,WebSearch,Write,Bash(wf brief *)",
                 ]
             elif args.harness == "codex":
-                cmd = [
-                    "codex",
-                    "exec",
-                    "--cd",
-                    str(CODE_ROOT),
-                    prompt,
-                ]
+                cmd = ["codex", "exec", "--cd", str(CODE_ROOT)]
+                if model:
+                    cmd.extend(["--model", model])
+                cmd.append(prompt)
             else:
                 sys.exit(f"Unsupported harness: {args.harness}")
 
+            reported_model = model or "Codex configured default"
             if args.dry_run:
                 log(f"[DRY RUN] Would run ({args.harness}) for {len(changed)} changed repo(s): {', '.join(r['name'] for r in changed)}")
                 log(f"[DRY RUN] Target: {target}")
+                log(f"[DRY RUN] Model: {reported_model}")
                 log(f"[DRY RUN] Command: {' '.join(cmd[:6])} ...")
                 return 0
 
@@ -1287,7 +1294,7 @@ def cmd_brief(args: argparse.Namespace) -> int:
                 wrote_brief = target.is_file() and post_mtime > pre_mtime and target.stat().st_size > 0
                 if proc.returncode != 0 or not wrote_brief:
                     reason, action = classify_brief_error(combined, proc.returncode, timed_out=False)
-                    write_brief_failure(target, args.harness, args.model, changed, reason, action, combined)
+                    write_brief_failure(target, args.harness, reported_model, changed, reason, action, combined)
                     log(f"Recorded failure notice in {target} ({reason}).")
                     return proc.returncode if proc.returncode != 0 else 1
                 return 0
@@ -1300,7 +1307,7 @@ def cmd_brief(args: argparse.Namespace) -> int:
                     err = err.decode("utf-8", errors="replace")
                 combined = (out + "\n" + err).strip()
                 reason, action = classify_brief_error(combined, None, timed_out=True)
-                write_brief_failure(target, args.harness, args.model, changed, f"Timed out after {args.timeout_minutes}m", action, combined)
+                write_brief_failure(target, args.harness, reported_model, changed, f"Timed out after {args.timeout_minutes}m", action, combined)
                 log(f"wf brief timed out after {args.timeout_minutes} minute(s); recorded notice in {target}.")
                 return 124
         finally:
@@ -1313,8 +1320,17 @@ def cmd_brief(args: argparse.Namespace) -> int:
 
 
 # ---------------------------------------------------------------------------
-# Next-Step Bookmarks (wf next)
+# Model Hints and Next-Step Bookmarks
 # ---------------------------------------------------------------------------
+
+def cmd_models(args: argparse.Namespace) -> int:
+    if args.tier:
+        print(MODEL_HINTS[args.tier])
+    else:
+        for tier, hint in MODEL_HINTS.items():
+            print(f"{tier.capitalize()}: {hint}")
+    return 0
+
 
 NEXT_BULLET_RE = re.compile(r"^\s*-\s+\*\*([^*:]+?):?\*\*:?\s*(.*)$")
 CYCLE_PR_RE = re.compile(r"^###\s+PR\s+(\d+)\s+[—–-]\s+(.+?)\s*$")
@@ -1529,14 +1545,14 @@ def inspect_repo_next(repo: Path) -> dict:
         info["last_completed"] = f"All {len(cycle_prs)} cycle PRs done"
         if not audits:
             info["next_skill"] = "slop-audit"
-            info["model"] = "Opus (High) (alt: Gemini Carbon High)"
+            info["model"] = MODEL_HINTS["deep"]
             info["plan_mode"] = "No"
             info["prompt"] = "Use the slop-audit skill on the current cycle in .plans/cycle-current.md."
             info["read_first"] = ".plans/cycle-current.md"
         else:
             rel_audit = str(audits[0].relative_to(repo))
             info["next_skill"] = "retro"
-            info["model"] = "Sonnet (Medium)"
+            info["model"] = MODEL_HINTS["standard"]
             info["plan_mode"] = "No"
             info["prompt"] = "Use the retro skill to close the current cycle in .plans/cycle-current.md."
             info["read_first"] = f"{rel_audit}, .plans/cycle-current.md"
@@ -1707,6 +1723,10 @@ def main() -> int:
     p_doc.add_argument("dir", nargs="?")
     p_doc.set_defaults(func=cmd_doctor)
 
+    p_models = sub.add_parser("models", help="Show recommended models and effort by workload")
+    p_models.add_argument("tier", nargs="?", choices=tuple(MODEL_HINTS))
+    p_models.set_defaults(func=cmd_models)
+
     p_next = sub.add_parser("next", help="Show saved next step, model hint, and prompt (0 tokens)")
     p_next.add_argument("dir", nargs="?", help="Repo path (defaults to current git repo, or scans ~/code)")
     p_next.add_argument("--all", action="store_true", help="Scan all repos under ~/code (or given dir)")
@@ -1721,7 +1741,8 @@ def main() -> int:
     p_brief.add_argument("--dry-run", action="store_true", help="Check idle guard and print command without invoking harness")
     p_brief.add_argument("--harness", choices=("claude", "codex"), default=os.environ.get("WF_BRIEF_HARNESS", "claude"))
     p_brief.add_argument("--max-turns", type=int, default=int(os.environ.get("WF_BRIEF_MAX_TURNS", "12")))
-    p_brief.add_argument("--model", default=os.environ.get("WF_BRIEF_MODEL", "sonnet"))
+    p_brief.add_argument("--model", default=os.environ.get("WF_BRIEF_MODEL") or None,
+                         help="Model override (defaults to WF_BRIEF_MODEL, then Sonnet for Claude or the Codex configuration)")
     p_brief.add_argument("--min-idle-minutes", type=int, default=int(os.environ.get("WF_BRIEF_IDLE_MINUTES", "0")),
                          help="Defer if any changed repo was modified within the last N minutes")
     p_brief.add_argument("--timeout-minutes", type=int, default=int(os.environ.get("WF_BRIEF_TIMEOUT_MINUTES", "10")),

@@ -26,7 +26,7 @@ deferred items in the backlog until the user asks for a new cycle.
    - `- **Status:** todo | in-progress | paused | done`
    - `- **Branch:** <type>/<slug>` (branched off `dev`)
    - `- **Spec:** <ID> (behaviors: ...)`
-   - `- **Model hint & /plan:** <Model (Effort)> *(alt: ...)* | Yes/No` (pick from the routing guide below)
+   - `- **Model hint & /plan:** <wf models output> | Yes/No` (see the guide below)
    - `- **Files:** <exact paths>`
    - `- **Checklist:**` small `- [ ]` steps
    - `- **Verify:**` exact targeted test/build command
@@ -40,22 +40,17 @@ deferred items in the backlog until the user asks for a new cycle.
    harness-neutral copy-pasteable fresh-chat prompt (no `/<skill>` or `$<skill>`
    prefix):
    ```text
-   Next chat: <Model (Effort)> (alt: <Alt>) | /plan: Yes/No
+   Next chat: <wf models output> | /plan: Yes/No
    Use the pr-implement skill on PR 1 (<Title>) from .plans/cycle-current.md.
    ```
 
 ## Model & Reasoning Guide
 
-Assign each PR a concrete model, reasoning effort, and `/plan` flag based on risk and scope:
+Choose a tier by risk and scope. Copy the full output of `wf models <tier>`
+into the PR's model hint.
 
-| Work Type | Recommended Model & Effort | `/plan` | Examples |
-|---|---|---|---|
-| **Hard / risky PR** | **Opus (High)** *(alt: Gemini Carbon High for heavy backend/SQL/async)* | **Yes** | Concurrency, transactions, security boundaries, multi-file refactors |
-| **Normal vertical PR** | **Sonnet (High)** *(alt: Gemini Neon Medium/High)* | No | Standard API + React/TS features, scoped bug fixes, integrations |
-| **Cleanup / boilerplate PR** | **GPT / Codex (Medium)** *(alt: Gemini Hydrogen / lightweight)* | No | Dead-code removal, test dedup, mechanical refactors, doc/spec sync |
-
-For surrounding cycle stages (include as a short reminder in the cycle header if helpful):
-- **`grill`:** Opus (High) or Gemini Carbon (High)
-- **`spec-author` / `cycle-plan`:** Sonnet (High) or Gemini Neon (Medium/High)
-- **`slop-audit` (Cooldown):** Opus (High) or Gemini Carbon (High) — prefer a different model family than the one that authored most of the cycle's PRs
-- **`retro` / `release-promote` / `handoff`:** Sonnet (Low/Medium) or Gemini Hydrogen / lightweight
+| Tier | Work | `/plan` |
+|---|---|---|
+| Deep | Ambiguous cross-service bugs, transaction or permission changes, risky refactors | Yes when the approach needs review before edits |
+| Standard | Normal API and UI features, scoped bug fixes, integrations | No by default |
+| Light | Dead-code removal, test deduplication, mechanical edits, doc sync | No by default |

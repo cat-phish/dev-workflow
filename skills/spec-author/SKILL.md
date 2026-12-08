@@ -45,7 +45,9 @@ feature) in one chat.
 6. **Exit cleanly.** List all drafted/amended spec paths and any open
    questions, ask the user to review and approve them, save `.plans/next.md`
    (with `Waiting on: human review and approval of <spec path(s)>`), and print
-   a `Next chat:` line (`Sonnet (High)` or `Gemini Neon (Medium/High)` |
-   `/plan: No`) above a harness-neutral one-line prompt
+   a `Next chat:` line above a harness-neutral one-line prompt
    (`Use the cycle-plan skill ...` or `Use the pr-implement skill ...`, no
    `/<skill>` or `$<skill>` prefix) for a fresh chat once approved.
+   - For cycle planning, use `wf models standard` and `/plan: No`. For a
+     direct implementation handoff, use the tier and plan flag from the
+     cycle-plan skill's model guide.

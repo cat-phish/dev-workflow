@@ -16,8 +16,8 @@ Execute **one scoped task ("PR") only** per chat session so context stays small 
    the cited files, and pull spec behaviors with
    `python3 scripts/spec.py show <ID> -s Behavior`.
 2. **Check model match (before editing).** If your current model (and effort
-   level, when known) does not match the PR's `Model hint & /plan` primary or
-   `alt` recommendation, **pause before making any branch or file edits**:
+   level, when known) matches any choice in the PR's `Model hint & /plan`,
+   proceed. For a mismatch, **pause before making any branch or file edits**:
    - Warn the user which model is running vs. recommended.
    - Print a copy-pasteable `Next chat:` block for this PR so they can switch
      to a fresh chat with the recommended model.
@@ -52,7 +52,11 @@ Execute **one scoped task ("PR") only** per chat session so context stays small 
    (or `slop-audit` if all PRs are done) right above a harness-neutral one-line
    prompt (no `/<skill>` or `$<skill>` prefix) to start it in a **fresh chat**:
    ```text
-   Next chat: <Model (Effort)> (alt: <Alt>) | /plan: Yes/No
+   Next chat: <saved hint or wf models output> | /plan: Yes/No
    Use the pr-implement skill on PR <N> (<Title>) from .plans/cycle-current.md.
    ```
-   *(If all PRs in a multi-PR build cycle are done, use: `Use the slop-audit skill on the current cycle in .plans/cycle-current.md.` Do not re-run `slop-audit` for a Cooldown cleanup or single-PR follow-up—go straight to `retro` or `release-promote`.)*
+   If all PRs in a multi-PR build cycle are done, use `wf models deep` with
+   `/plan: No` and the prompt `Use the slop-audit skill on the current cycle in .plans/cycle-current.md.`
+   For a Cooldown cleanup or single-PR follow-up, go straight to `retro` with
+   `wf models standard` or `release-promote` with `wf models light`, both with
+   `/plan: No`.

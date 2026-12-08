@@ -45,7 +45,7 @@ not spin up a new spec or micro-cycle before the current cycle is wrapped up.
 5. **Close the cycle & clean up:** Confirm every accepted follow-up and audit
    deferral is in the backlog, `docs/adr/`, or `docs/security/`, then archive
    or clear completed files in `.plans/`. Save `.plans/next.md` and print a
-   `Next chat:` prompt for `release-promote` (which runs a brief local manual
-   smoke test before promoting to `testing` or `main`), or remove
+   `Next chat:` prompt for `release-promote` with `wf models light` and
+   `/plan: No`, or remove
    `.plans/next.md` (and any stale `.plans/handoff.md`) and stop here if no
    release is needed.

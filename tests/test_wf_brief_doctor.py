@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Unit tests for warn-only global `wf doctor` injection in `wf brief --context`."""
+"""Unit tests for daily brief context and harness selection."""
 
 from __future__ import annotations
 
@@ -109,6 +109,50 @@ class TestBriefDoctorHook(unittest.TestCase):
                 rc = wf.cmd_brief(make_brief_args())
             self.assertEqual(rc, 0)
             self.assertEqual(buf.getvalue().strip(), "NO_CHANGES")
+
+
+class TestBriefModel(unittest.TestCase):
+    def test_selects_and_reports_model_for_each_harness(self) -> None:
+        cases = (
+            ("claude", "", [], "sonnet"),
+            ("claude", "sonnet", ["--model", "haiku"], "haiku"),
+            ("codex", "", [], None),
+            ("codex", "gpt-6-luna", [], "gpt-6-luna"),
+            ("codex", "gpt-6-luna", ["--model", "gpt-6.2-sol"], "gpt-6.2-sol"),
+        )
+        for harness, env_model, options, expected_model in cases:
+            with self.subTest(harness=harness, env_model=env_model, options=options):
+                with tempfile.TemporaryDirectory() as tmp:
+                    root = Path(tmp)
+                    target = root / "brief.md"
+                    argv = ["wf", "brief", "--run", "--harness", harness, *options]
+                    buf = io.StringIO()
+                    with (
+                        mock.patch.object(sys, "argv", argv),
+                        mock.patch.dict(wf.os.environ, {"WF_BRIEF_MODEL": env_model}),
+                        mock.patch.object(wf, "CODE_ROOT", root),
+                        mock.patch.object(wf, "init_briefs_dir"),
+                        mock.patch.object(wf, "load_brief_state", return_value={}),
+                        mock.patch.object(wf, "discover_changed_repos", return_value=[{"name": "demo", "branch": "dev"}]),
+                        mock.patch.object(wf, "brief_target_path", return_value=target),
+                        mock.patch.object(wf.tempfile, "gettempdir", return_value=tmp),
+                        mock.patch.object(wf.subprocess, "run", return_value=subprocess.CompletedProcess([], 1)) as run,
+                        redirect_stdout(buf),
+                    ):
+                        argv.append("--dry-run")
+                        self.assertEqual(wf.main(), 0)
+                        run.assert_not_called()
+                        reported_model = expected_model or "Codex configured default"
+                        self.assertIn(f"Model: {reported_model}\n", buf.getvalue())
+
+                        argv.pop()
+                        self.assertEqual(wf.main(), 1)
+                        command = run.call_args.args[0]
+                        if expected_model is None:
+                            self.assertNotIn("--model", command)
+                        else:
+                            self.assertEqual(command[command.index("--model") + 1], expected_model)
+                        self.assertIn(f"(`{reported_model}`)", target.read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":

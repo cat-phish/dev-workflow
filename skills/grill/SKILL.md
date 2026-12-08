@@ -62,10 +62,11 @@ chat, then hand all of them off together to a single fresh `spec-author` chat.
    - Save `.plans/next.md` for `spec-author` with
      `Read first: .plans/grill-notes.md, docs/specs/_template.md, docs/specs/000-overview.md`
      and `Waiting on: none`.
-   - Print a `Next chat:` line (`Sonnet (High)` or `Gemini Neon (Medium/High)`
-     | `/plan: No`) above a harness-neutral one-line prompt (no `/<skill>` or
-     `$<skill>` prefix) for a fresh chat:
+   - Save the full output of `wf models standard` for the spec-writing model
+     hint. Use `deep` for a spec that must address a complex transaction or
+     permission boundary. Print the hint with `/plan: No` above a harness-neutral
+     one-line prompt (no `/<skill>` or `$<skill>` prefix) for a fresh chat:
      ```text
-     Next chat: Sonnet (High) (alt: Gemini Neon Medium/High) | /plan: No
+     Next chat: <wf models output> | /plan: No
      Use the spec-author skill to draft specs from .plans/grill-notes.md (<Feature 1>, <Feature 2>, ...).
      ```
