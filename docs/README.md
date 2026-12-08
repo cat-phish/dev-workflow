@@ -14,8 +14,9 @@ cycle plan or handoff. From a checkout, you can also run
 
 Use the model and effort listed for your harness. For a risky change, use Plan
 mode when you want to review the approach before editing starts.
-`wf next` displays the saved hint. If the cycle has no saved bookmark or handoff,
-it can also recommend a model for the next audit or retrospective.
+`wf next` displays the saved hint and adds options for all three harnesses when
+the hint is incomplete. If the cycle has no saved bookmark or handoff, it can
+also recommend a model for the next audit or retrospective.
 
 ## Daily brief model
 

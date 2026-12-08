@@ -1584,6 +1584,29 @@ def inspect_repo_next(repo: Path) -> dict:
     return info
 
 
+def supplemental_model_options(info: dict) -> str:
+    """Offer cross-harness choices when a saved hint is incomplete."""
+    if info["next_skill"] in ("", "none"):
+        return ""
+    hint = info["model"].lower()
+    if all(label in hint for label in ("claude code:", "codex:", "antigravity:")):
+        return ""
+
+    if re.search(r"\b(opus|astra|carbon)\b", hint):
+        tier = "deep"
+    elif re.search(r"\b(sonnet|sol|neon)\b", hint):
+        tier = "standard"
+    elif re.search(r"\b(haiku|luna|hydrogen)\b", hint):
+        tier = "light"
+    elif info["next_skill"] in ("grill", "slop-audit", "security-audit"):
+        tier = "deep"
+    elif info["next_skill"] == "release-promote":
+        tier = "light"
+    else:
+        tier = "standard"
+    return MODEL_HINTS[tier]
+
+
 def format_repo_next(info: dict) -> str:
     dirty_label = f"{info['dirty_count']} dirty" if info["dirty_count"] else "clean"
     if info["status"] == "idle":
@@ -1600,6 +1623,8 @@ def format_repo_next(info: dict) -> str:
         model_str = info["model"] or "(not specified)"
         plan_str = info["plan_mode"] or "No"
         lines.append(f"  Model:   {model_str} | /plan: {plan_str}")
+    if options := supplemental_model_options(info):
+        lines.append(f"  Options: {options}")
     if info["prompt"]:
         lines.append(f"  Prompt:  {info['prompt']}")
     if info["read_first"]:
@@ -1660,6 +1685,8 @@ def cmd_next(args: argparse.Namespace) -> int:
     results = [inspect_repo_next(repo) for repo in target_repos]
 
     if args.json:
+        for info in results:
+            info["model_options"] = supplemental_model_options(info)
         if not scan_all and len(results) == 1:
             print(json.dumps(results[0], indent=2))
         else:

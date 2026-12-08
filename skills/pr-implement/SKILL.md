@@ -15,9 +15,10 @@ Execute **one scoped task ("PR") only** per chat session so context stays small 
    `.plans/cycle-current.md` (and `.plans/handoff.md` if resuming), read only
    the cited files, and pull spec behaviors with
    `python3 scripts/spec.py show <ID> -s Behavior`.
-2. **Check model match (before editing).** If your current model (and effort
-   level, when known) matches any choice in the PR's `Model hint & /plan`,
-   proceed. For a mismatch, **pause before making any branch or file edits**:
+2. **Check model match (before editing).** Accept any choice in the PR's
+   `Model hint & /plan` or in the options that `wf next` or the `next` skill
+   showed for this same PR. Compare effort when it is known. For a mismatch,
+   **pause before making any branch or file edits**:
    - Warn the user which model is running vs. recommended.
    - Print a copy-pasteable `Next chat:` block for this PR so they can switch
      to a fresh chat with the recommended model.

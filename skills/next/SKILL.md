@@ -54,10 +54,16 @@ step without copy-pasting prompts or digging through old chat history.
    - If the current git branch or uncommitted changes conflict with the
      bookmark, call that out clearly.
 4. **Check model, effort, and `/plan` match.**
+   - For the resolved task, show an option for each of Claude Code, Codex, and
+     Antigravity. Use the three choices in the saved hint when present. For an
+     incomplete hint, keep the saved preference visible and show the
+     `Options` from `wf next` (or `model_options` from its JSON output).
+     If you resolved a different task after the freshness check, use
+     `wf models <tier>` for that task. Apply the same fallback if `wf next`
+     could not supply options.
    - Compare your current model, reasoning effort, and `/plan` mode (when
-     exposed by the harness) against the recommended `Model` and `Plan mode` in
-     `.plans/next.md` (or `.plans/cycle-current.md`). Any listed model and
-     effort pair is a match.
+     exposed by the harness) against those choices and the resolved Plan mode.
+     Both the saved preferences and the added model and effort pairs are matches.
    - If mismatched, highlight the mismatch clearly in the recap and let the user
      know they can **switch model, effort, or `/plan` right here** (for example
      via `/model` or `/plan`) before replying `yes`, or switch to another

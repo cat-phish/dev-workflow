@@ -57,6 +57,10 @@ class TestWfNext(unittest.TestCase):
             self.assertEqual(info["source"], ".plans/next.md")
             self.assertEqual(info["next_skill"], "cycle-plan")
             self.assertEqual(info["model"], "Sonnet (High) (alt: Gemini Neon Medium/High)")
+            self.assertIn(
+                f"Options: {self.model_hint('standard')}",
+                wf.format_repo_next(info),
+            )
             self.assertEqual(info["plan_mode"], "No")
             self.assertEqual(info["read_first"], "docs/specs/features/F-EXPORT.md")
             self.assertIn("human review", info["waiting_on"])
@@ -111,6 +115,10 @@ class TestWfNext(unittest.TestCase):
             self.assertEqual(info["status"], "active")
             self.assertEqual(info["source"], ".plans/handoff.md")
             self.assertEqual(info["model"], "Opus (High) (alt: Gemini Carbon High)")
+            self.assertIn(
+                f"Options: {self.model_hint('deep')}",
+                wf.format_repo_next(info),
+            )
             self.assertEqual(info["plan_mode"], "Yes")
             self.assertIn(".plans/handoff.md", info["prompt"])
 
@@ -194,7 +202,9 @@ class TestWfNext(unittest.TestCase):
                 encoding="utf-8",
             )
             command = [sys.executable, str(WORKFLOW_ROOT / "scripts" / "wf.py"), "next", str(repo)]
-            self.assertIn(f"{hint} | /plan: No", subprocess.check_output(command, text=True))
+            output = subprocess.check_output(command, text=True)
+            self.assertIn(f"{hint} | /plan: No", output)
+            self.assertNotIn("Options:", output)
             info = json.loads(subprocess.check_output([*command, "--json"], text=True))
             self.assertEqual(info["model"], hint)
             self.assertEqual(info["plan_mode"], "No")
@@ -218,8 +228,8 @@ class TestWfNext(unittest.TestCase):
             older_next = older_repo / ".plans" / "next.md"
             older_next.write_text(
                 "- **Next skill:** retro\n"
-                "- **Model:** Sonnet (Medium)\n"
-                "- **Plan mode:** No\n"
+                "- **Model:** Sonnet 5.5 (High)\n"
+                "- **Plan mode:** Yes\n"
                 "- **Prompt:** Use the retro skill.\n",
                 encoding="utf-8",
             )
@@ -258,6 +268,9 @@ class TestWfNext(unittest.TestCase):
             data = json.loads(proc_json.stdout)
             self.assertEqual([d["repo"] for d in data], ["gamma-newer", "beta-older", idle_repo.name])
             self.assertEqual(data[0]["plan_mode"], "Yes")
+            self.assertEqual(data[0]["model_options"], self.model_hint("deep"))
+            self.assertEqual(data[1]["model_options"], self.model_hint("standard"))
+            self.assertEqual(data[1]["plan_mode"], "Yes")
             self.assertEqual(data[2]["status"], "idle")
 
 
