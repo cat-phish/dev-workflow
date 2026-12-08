@@ -1,5 +1,7 @@
 # Workflow changes
 
+- Retired the Claude Code transcript-size reminder. Existing hook links run
+  silently, and `wf sync-global` removes the old entry from Claude settings.
 - Model recommendations now account for verification across processes or
   restarts. The implementation skill continues independent checks while a
   sandbox-blocked Git write goes through the harness's approval path.

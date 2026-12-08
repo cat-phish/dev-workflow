@@ -9,6 +9,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 WORKFLOW_ROOT = Path(__file__).resolve().parent.parent
 WF_SCRIPT = WORKFLOW_ROOT / "scripts" / "wf.py"
@@ -18,6 +19,49 @@ import wf  # noqa: E402
 
 
 class TestClaudeAutoModeDoctor(unittest.TestCase):
+    def test_retired_context_hook_stays_quiet_for_an_existing_session(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            transcript = Path(tmp) / "session.jsonl"
+            transcript.write_bytes(b" " * (418 * 1024))
+            result = subprocess.run(
+                [sys.executable, str(WORKFLOW_ROOT / "hooks" / "wf-context-nudge.py")],
+                input=json.dumps({"session_id": "existing-session", "transcript_path": str(transcript)}),
+                env={"TMPDIR": tmp},
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+            self.assertEqual(result.stdout, "")
+            self.assertEqual(list(Path(tmp).iterdir()), [transcript])
+
+    def test_sync_removes_only_the_workflow_context_hook(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            settings = home / ".claude" / "settings.json"
+            settings.parent.mkdir()
+            hook_path = settings.parent / "hooks" / "wf-context-nudge.py"
+            retired = {"type": "command", "command": f"python3 {hook_path}"}
+            custom = {"type": "command", "command": "notify-done"}
+            data = {
+                "hooks": {
+                    "Stop": [{"hooks": [retired]}, {"matcher": "", "hooks": [custom, retired]}],
+                    "PreToolUse": [{"hooks": [custom]}],
+                },
+                "autoMode": {"environment": ["Project files"]},
+            }
+            original = json.dumps(data)
+            settings.write_text(original, encoding="utf-8")
+            with patch.object(wf, "HOME", home):
+                wf.remove_claude_context_nudge(hook_path, dry_run=True)
+                self.assertEqual(settings.read_text(encoding="utf-8"), original)
+                wf.remove_claude_context_nudge(hook_path, dry_run=False)
+                data["hooks"]["Stop"] = [{"matcher": "", "hooks": [custom]}]
+                self.assertEqual(json.loads(settings.read_text(encoding="utf-8")), data)
+                cleaned = json.dumps(data)
+                settings.write_text(cleaned, encoding="utf-8")
+                wf.remove_claude_context_nudge(hook_path, dry_run=False)
+                self.assertEqual(settings.read_text(encoding="utf-8"), cleaned)
+
     def test_flags_single_repo_global_automode(self) -> None:
         data = {
             "autoMode": {

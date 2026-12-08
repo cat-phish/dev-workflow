@@ -110,35 +110,45 @@ def ensure_symlink(target: Path, link_path: Path, dry_run: bool) -> str:
     return action
 
 
-def sync_claude_stop_hook(hook_path: Path, dry_run: bool) -> str:
+def remove_claude_context_nudge(hook_path: Path, dry_run: bool) -> str:
     settings_path = HOME / ".claude" / "settings.json"
     if not settings_path.is_file():
         return f"  skip    {settings_path} not found"
 
-    data = json.loads(settings_path.read_text(encoding="utf-8"))
-    hooks = data.setdefault("hooks", {})
-    stop_entries = hooks.setdefault("Stop", [])
+    try:
+        data = json.loads(settings_path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        return f"  WARN    {settings_path} has invalid JSON ({exc})"
+    if not isinstance(data, dict) or not isinstance(data.get("hooks"), dict):
+        return "  ok      No legacy Claude context reminder to remove"
+    hooks = data["hooks"]
+    stop_entries = hooks.get("Stop")
+    if not isinstance(stop_entries, list):
+        return "  ok      No legacy Claude context reminder to remove"
     cmd = f"python3 {hook_path}"
 
+    kept_entries = []
     for entry in stop_entries:
-        for h in entry.get("hooks", []):
-            if h.get("command") == cmd:
-                return f"  ok      Claude Stop hook already registered ({cmd})"
-
-    stop_entries.append(
-        {
-            "hooks": [
-                {
-                    "type": "command",
-                    "command": cmd,
-                    "timeout": 5,
-                }
-            ]
-        }
-    )
+        if not isinstance(entry, dict) or not isinstance(entry.get("hooks"), list):
+            kept_entries.append(entry)
+            continue
+        kept_hooks = [
+            hook for hook in entry["hooks"]
+            if not (isinstance(hook, dict) and hook.get("type") == "command" and hook.get("command") == cmd)
+        ]
+        if kept_hooks == entry["hooks"]:
+            kept_entries.append(entry)
+        elif kept_hooks:
+            kept_entries.append({**entry, "hooks": kept_hooks})
+    if kept_entries == stop_entries:
+        return "  ok      No legacy Claude context reminder to remove"
+    if kept_entries:
+        hooks["Stop"] = kept_entries
+    else:
+        del hooks["Stop"]
     if not dry_run:
         settings_path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
-    return f"  update  Registered Claude Stop hook in {settings_path}"
+    return f"  update  Remove legacy Claude context reminder from {settings_path}"
 
 
 def sync_codex_approval_defaults(config_path: Path, dry_run: bool) -> str:
@@ -387,11 +397,9 @@ def cmd_sync_global(args: argparse.Namespace) -> int:
             log("  " + ensure_symlink(skill, root / skill.name, dry).strip())
 
     if not args.no_hook:
-        log("\n[3] Claude Code Context-Nudge Hook:")
-        hook_src = WORKFLOW_ROOT / "hooks" / "wf-context-nudge.py"
+        log("\n[3] Legacy Claude Code Context-Nudge Hook:")
         hook_dst = HOME / ".claude" / "hooks" / "wf-context-nudge.py"
-        log(ensure_symlink(hook_src, hook_dst, dry))
-        log(sync_claude_stop_hook(hook_dst, dry))
+        log(remove_claude_context_nudge(hook_dst, dry))
 
     log("\n[4] CLI Symlink (~/.local/bin/wf):")
     wf_src = WORKFLOW_ROOT / "scripts" / "wf.py"
@@ -644,7 +652,7 @@ def collect_global_doctor_results(home: Path | None = None) -> list[tuple[str, s
         else:
             results.append(("WARN", f"{label}: {path} not linked to {rules_src}"))
 
-    # Check global Claude settings (autoMode scope + Stop hook)
+    # Check global Claude autoMode scope.
     claude_settings = h / ".claude" / "settings.json"
     if claude_settings.is_file():
         raw = claude_settings.read_text(encoding="utf-8")
@@ -659,10 +667,6 @@ def collect_global_doctor_results(home: Path | None = None) -> list[tuple[str, s
                     results.append(("WARN", automode_warn))
                 elif "autoMode" in claude_data:
                     results.append(("OK", "Claude global autoMode configured"))
-        if "wf-context-nudge.py" in raw:
-            results.append(("OK", "Claude Stop context-nudge hook registered"))
-        else:
-            results.append(("WARN", "Claude Stop context-nudge hook not registered (run `wf sync-global`)"))
 
     codex_config = h / ".codex" / "config.toml"
     if codex_config.is_file():
@@ -1735,7 +1739,7 @@ def main() -> int:
 
     p_sync = sub.add_parser("sync-global", help="Sync global rules, skills, and hooks to Claude/Codex/Antigravity")
     p_sync.add_argument("--dry-run", action="store_true")
-    p_sync.add_argument("--no-hook", action="store_true", help="Skip registering the Claude Stop hook")
+    p_sync.add_argument("--no-hook", action="store_true", help="Leave Claude hooks untouched")
     p_sync.set_defaults(func=cmd_sync_global)
 
     p_init = sub.add_parser("init", help="Initialize a new project with the unified workflow")
