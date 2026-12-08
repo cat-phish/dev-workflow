@@ -17,9 +17,11 @@ Execute **one scoped task ("PR") only** per chat session so context stays small 
    `python3 scripts/spec.py show <ID> -s Behavior`.
 2. **Check model match (before editing).** Resolve this PR's saved model hint
    with `wf models <tier> --hint "<saved hint>"` so this step works when invoked
-   directly. Choose the fallback tier from the cycle-plan guide. Use the PR's
-   saved Plan mode and accept any model and effort in the resolved choices or
-   the saved preference. Compare effort when it is known. For a mismatch,
+   directly. Choose the fallback tier from the cycle-plan guide. If a Light
+   hint understates the verification work, use `wf models standard` for the
+   recommendation and keep the saved preference available. Use the PR's saved
+   Plan mode and accept any model and effort in the resolved choices or the
+   saved preference. Compare effort when it is known. For a mismatch,
    **pause before making any branch or file edits**:
    - Warn the user which model is running vs. recommended.
    - Save the resolved choices and Plan mode in `.plans/next.md` and use them
@@ -30,6 +32,16 @@ Execute **one scoped task ("PR") only** per chat session so context stays small 
 3. **Branch off `dev`.** Check `git status` and create/switch to the PR's
    branch off `dev`. Set the PR `Status:` to `in-progress` in
    `.plans/cycle-current.md`.
+   - If a branch, commit, or merge command fails because Git metadata is
+     read-only or unwritable, locate it with `git rev-parse --absolute-git-dir`
+     and check the failed command and filesystem restrictions. Use the
+     harness's approval path for the specific Git command when available.
+   - While the Git write is blocked, run independent inspections and checks
+     that leave the working tree and Git state alone. A restart check can use
+     a local fixture service and a temporary browser profile retained across
+     both runs. If the Git write stays blocked, record what passed and which
+     exact command remains pending. Resume tracked edits and status changes
+     once the intended branch is in place.
 4. **Tests first.** Write or update failing tests naming the spec behavior IDs
    (for example `test_TAGSCRIPT_4_*`). Keep unit tests isolated from heavy DB
    resets where possible.

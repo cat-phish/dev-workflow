@@ -61,6 +61,9 @@ step without copy-pasting prompts or digging through old chat history.
      If the freshness check changes the task or `wf next` could not supply
      options, run `wf models <tier> --hint "<saved hint>"` for the resolved
      task, or `wf models <tier>` if it has no saved hint.
+   - If a saved Light hint understates the verification work, show
+     `wf models standard` alongside the saved preference. Use the
+     cycle-plan model guide when judging the verification scope.
    - Compare your current model, reasoning effort, and `/plan` mode (when
      exposed by the harness) against those choices and the resolved Plan mode.
      Both the saved preferences and the added model and effort pairs are matches.

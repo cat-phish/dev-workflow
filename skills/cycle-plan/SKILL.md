@@ -46,11 +46,11 @@ deferred items in the backlog until the user asks for a new cycle.
 
 ## Model & Reasoning Guide
 
-Choose a tier by risk and scope. Copy the full output of `wf models <tier>`
-into the PR's model hint.
+Choose a tier by risk and scope, including the work needed to verify the PR.
+Copy the full output of `wf models <tier>` into the PR's model hint.
 
 | Tier | Work | `/plan` |
 |---|---|---|
 | Deep | Ambiguous cross-service bugs, transaction or permission changes, risky refactors | Yes when the approach needs review before edits |
-| Standard | Normal API and UI features, scoped bug fixes, integrations | No by default |
-| Light | Dead-code removal, test deduplication, mechanical edits, doc sync | No by default |
+| Standard | Normal API and UI features, scoped bug fixes, integrations, or verification involving multiple processes or retained state across restarts | No by default |
+| Light | Dead-code removal, test deduplication, mechanical edits, or doc sync with a known check | No by default |

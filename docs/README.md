@@ -5,10 +5,11 @@ Antigravity. Run `wf models standard` to get a single line for a model hint in a
 cycle plan or handoff. From a checkout, you can also run
 `python3 scripts/wf.py models`.
 
-- **Light** fits mechanical edits, handoff summaries, and targeted read-only
-  searches.
+- **Light** fits bounded work with a known check, such as mechanical edits,
+  handoff summaries, and targeted read-only searches.
 - **Standard** fits normal implementation, scoped fixes, settled specs, cycle
-  planning, routine review, and retrospectives.
+  planning, routine review, retrospectives, and verification that coordinates
+  multiple processes or preserves state across restarts.
 - **Deep** fits design grilling, cross-service debugging with an unclear cause,
   changes to transaction or permission boundaries, and broad cycle audits.
 
@@ -23,6 +24,11 @@ to get the same three choices for a new bookmark or handoff. A hint with all
 three choices passes through as written. For an older hint, the model family
 guides the selection and the supplied tier is the fallback. Keep Plan mode
 from the source task in its own field.
+
+A browser check that restarts a service and then relaunches the browser with the
+same profile is Standard work even if the resulting commit only records the
+result. If the sandbox blocks a Git write, use the harness's approval path for
+that command and keep running independent checks where possible.
 
 ## Daily brief model
 

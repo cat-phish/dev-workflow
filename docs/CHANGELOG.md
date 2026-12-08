@@ -1,5 +1,8 @@
 # Workflow changes
 
+- Model recommendations now account for verification across processes or
+  restarts. The implementation skill continues independent checks while a
+  sandbox-blocked Git write goes through the harness's approval path.
 - Implementation and handoff skills now resolve older model hints before
   writing a bookmark or suggesting a new chat, including when invoked directly.
 - `wf next` and the `next` skill now show choices for Claude Code, Codex, and
