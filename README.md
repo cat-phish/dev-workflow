@@ -36,10 +36,11 @@ documentation and quality checks.
      `.plans/cycle-current.md`).
    - **`handoff`:** Checkpoint current state to `.plans/handoff.md` when pausing
      mid-task, clearing context, or switching harnesses.
-   - **`wf next` & `continue`:** Active multi-step stages save their
+   - **`wf next` & `next` skill:** Active multi-step stages save their
      `Next chat:` recommendation to `.plans/next.md`. Run `wf next` (or
      `wf next --all`) in a terminal to see which model and `/plan` flag to use
-     (0 tokens), or run `continue` in a fresh chat to recap and resume after
+     (0 tokens), or run `next` (`/next` / `$next`) in a fresh chat to recap,
+     check/switch model or `/plan`, and resume after
      your OK. Standalone fixes delete `.plans/next.md` when finished.
 4. **Cooldown (once at cycle end):**
    - **`slop-audit`:** Review the full cycle diff (`<base>..HEAD`) for
@@ -79,7 +80,7 @@ and `slop-audit`), and step down for routine implementation and mechanical work:
 | **`quick-fix`** | **Sonnet (Medium/High)** or **GPT / Codex (Medium)** | No | Fast root-cause + test + minimal fix (lighter tier for 1-liners) |
 | **`slop-audit` / `security-audit`** | **Opus (High)** or **Gemini Carbon (High)** | No | Prefer a different model family than the one that wrote most of the cycle's PRs |
 | **`retro`** | **Sonnet (Medium)** | No | Turns recurring friction into automated checks and skill updates |
-| **`release-promote` / `handoff` / `continue` / `daily-brief`** | **Sonnet (Low/Medium)** or **Gemini Hydrogen / lightweight** | No | Mechanical git, checklist, bookmark, and summary tasks |
+| **`release-promote` / `handoff` / `next` / `daily-brief`** | **Sonnet (Low/Medium)** or **Gemini Hydrogen / lightweight** | No | Mechanical git, checklist, bookmark, and summary tasks |
 
 ## Layout
 

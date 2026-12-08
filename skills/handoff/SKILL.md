@@ -33,7 +33,7 @@ handing work to another harness (Claude, Codex, or Antigravity).
    `.plans/next.md` (with `Read first: .plans/handoff.md` and the same model,
    `/plan`, skill, and prompt), then print the model/effort/`/plan` header
    right above a 1-line resume prompt the user can paste into a fresh chat (or
-   resume with `Use the continue skill`):
+   resume with `Use the next skill`):
    ```text
    Next chat: <Model (Effort)> (alt: <Alt>) | /plan: Yes/No
    Resume from .plans/handoff.md (and .plans/cycle-current.md if present). Follow AGENTS.md.

@@ -1,17 +1,18 @@
 ---
-name: continue
+name: next
 description: >-
   Pick up where the last session left off by reading .plans/next.md (or
   inferring state from .plans/handoff.md, .plans/cycle-current.md, and git),
-  showing a short recap with model and /plan checks, and starting the next
-  skill after user confirmation. Use when the user says "continue", "pick up
-  where I left off", "what's next", or resumes work in a fresh chat.
+  showing a short recap with model and /plan checks so you can switch models
+  before starting, and running the next skill after user confirmation. Use when
+  the user says "next", "continue", "pick up where I left off", "what's next",
+  or invokes /next or $next in a fresh chat.
 ---
 
-# Continue
+# Next
 
-Use this skill at the start of a fresh chat when picking up work later or the
-next day without digging through old chat history.
+Use this skill at the start of a fresh chat when picking up the next workflow
+step without copy-pasting prompts or digging through old chat history.
 
 ## Steps
 
@@ -56,11 +57,15 @@ next day without digging through old chat history.
    - Compare your current model, reasoning effort, and `/plan` mode (when
      exposed by the harness) against the recommended `Model` and `Plan mode` in
      `.plans/next.md` (or `.plans/cycle-current.md`).
-   - If mismatched, highlight the mismatch clearly in the recap and print a
-     copy-pasteable `Next chat:` block (`Use the continue skill.` plus the
-     resolved prompt) so the user can switch chats if they prefer.
-   - *(If the harness does not expose your model or effort level, skip the
-     mismatch warning rather than guessing.)*
+   - If mismatched, highlight the mismatch clearly in the recap and let the user
+     know they can **switch model, effort, or `/plan` right here** (for example
+     via `/model` or `/plan`) before replying `yes`, or switch to another
+     harness/chat using a copy-pasteable `Next chat:` fallback (`Use the next
+     skill.` plus the resolved prompt).
+   - *(If the harness does not expose your current model or effort level, skip
+     the mismatch warning rather than guessing, while still showing the
+     recommended `Model` and `/plan` clearly in Step 5 so the user can adjust
+     before confirming.)*
 5. **Show a short recap and WAIT for user OK.**
    - Print a concise 5–8 line summary covering:
      - **Where you left off:** repo, branch, and last completed work (plus any
@@ -68,7 +73,8 @@ next day without digging through old chat history.
      - **Up next:** target skill and resolved task/prompt.
      - **Model & `/plan`:** recommended setting (plus mismatch warning if any).
      - **Waiting on:** *(only include if a human gate is still open)*.
-   - Ask whether to proceed here, switch models/chats, or do something else.
+   - Ask: *"Switch model or `/plan` now if needed, then reply `yes` to proceed
+     (or tell me what to do instead)."*
    - **Do not edit files, switch branches, or execute the target skill until
      the user confirms.**
 6. **Execute on confirmation.**
