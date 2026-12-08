@@ -181,11 +181,32 @@ class TestWfNext(unittest.TestCase):
             self.assertEqual(info["next_skill"], "retro")
             self.assertEqual(info["model"], self.model_hint("standard"))
 
-    def model_hint(self, tier: str) -> str:
+    def model_hint(self, *args: str) -> str:
         return subprocess.check_output(
-            [sys.executable, str(WORKFLOW_ROOT / "scripts" / "wf.py"), "models", tier],
+            [sys.executable, str(WF_SCRIPT), "models", *args],
             text=True,
         ).strip()
+
+    def test_legacy_pr_hint_resolves_to_same_choices_for_handoffs(self) -> None:
+        legacy = "GPT / Codex (Medium) (alt: Gemini Hydrogen)"
+        choices = self.model_hint("--hint", legacy)
+        self.assertEqual(choices, self.model_hint("light"))
+        self.assertEqual(self.model_hint("standard", "--hint", f"{legacy} | No"), choices)
+        self.assertEqual(self.model_hint("deep", "--hint", ""), self.model_hint("deep"))
+        self.assertEqual(self.model_hint("--hint", choices), choices)
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = init_temp_repo(Path(tmp), "demo")
+            plans = repo / ".plans"
+            plans.mkdir()
+            (plans / "cycle-current.md").write_text(
+                f"### PR 5 — Verify pin order across restarts\n"
+                f"- **Status:** todo\n- **Model hint & /plan:** {legacy} | No\n",
+                encoding="utf-8",
+            )
+            info = wf.inspect_repo_next(repo)
+            self.assertEqual(info["model"], legacy)
+            self.assertEqual(info["plan_mode"], "No")
+            self.assertIn(f"Options: {choices}", wf.format_repo_next(info))
 
     def test_three_harness_hint_round_trips_in_text_and_json(self) -> None:
         hint = self.model_hint("standard")

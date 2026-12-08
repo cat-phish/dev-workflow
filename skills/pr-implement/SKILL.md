@@ -15,13 +15,15 @@ Execute **one scoped task ("PR") only** per chat session so context stays small 
    `.plans/cycle-current.md` (and `.plans/handoff.md` if resuming), read only
    the cited files, and pull spec behaviors with
    `python3 scripts/spec.py show <ID> -s Behavior`.
-2. **Check model match (before editing).** Accept any choice in the PR's
-   `Model hint & /plan` or in the options that `wf next` or the `next` skill
-   showed for this same PR. Compare effort when it is known. For a mismatch,
+2. **Check model match (before editing).** Resolve this PR's saved model hint
+   with `wf models <tier> --hint "<saved hint>"` so this step works when invoked
+   directly. Choose the fallback tier from the cycle-plan guide. Use the PR's
+   saved Plan mode and accept any model and effort in the resolved choices or
+   the saved preference. Compare effort when it is known. For a mismatch,
    **pause before making any branch or file edits**:
    - Warn the user which model is running vs. recommended.
-   - Print a copy-pasteable `Next chat:` block for this PR so they can switch
-     to a fresh chat with the recommended model.
+   - Save the resolved choices and Plan mode in `.plans/next.md` and use them
+     in the copy-pasteable `Next chat:` block for this PR.
    - Ask whether they want to switch chats or continue here anyway.
    *(If the harness does not expose your model or effort level, skip this
    warning rather than guessing.)*
@@ -48,12 +50,11 @@ Execute **one scoped task ("PR") only** per chat session so context stays small 
    co-author trailers), merge locally back into `dev`, and delete the local
    feature branch (unless the user asked to keep the branch open for review).
    Mark the item `done`, clear `Resume:`, remove `.plans/handoff.md` if this PR
-   resumed from a handoff, update `.plans/next.md` with the next item, and
-   print the next item's `Model hint & /plan` from `.plans/cycle-current.md`
-   (or `slop-audit` if all PRs are done) right above a harness-neutral one-line
-   prompt (no `/<skill>` or `$<skill>` prefix) to start it in a **fresh chat**:
+   resumed from a handoff, and resolve the next item's model hint as in step 2.
+   Save the full output and the next item's Plan mode in `.plans/next.md`.
+   Use the same choices and Plan mode in the line above the fresh-chat prompt:
    ```text
-   Next chat: <saved hint or wf models output> | /plan: Yes/No
+   Next chat: <full wf models output> | /plan: Yes/No
    Use the pr-implement skill on PR <N> (<Title>) from .plans/cycle-current.md.
    ```
    If all PRs in a multi-PR build cycle are done, use `wf models deep` with

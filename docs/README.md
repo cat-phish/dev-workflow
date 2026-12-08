@@ -18,6 +18,12 @@ mode when you want to review the approach before editing starts.
 the hint is incomplete. If the cycle has no saved bookmark or handoff, it can
 also recommend a model for the next audit or retrospective.
 
+When a skill reuses a saved hint, it can run `wf models <tier> --hint "<saved hint>"`
+to get the same three choices for a new bookmark or handoff. A hint with all
+three choices passes through as written. For an older hint, the model family
+guides the selection and the supplied tier is the fallback. Keep Plan mode
+from the source task in its own field.
+
 ## Daily brief model
 
 `wf brief --run` uses `--model` first, then `WF_BRIEF_MODEL`. Without an

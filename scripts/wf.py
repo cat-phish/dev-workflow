@@ -9,7 +9,7 @@ Subcommands:
     wf adopt <dir> [--dry-run]
     wf doctor [dir]
     wf update <dir> [--dry-run]
-    wf models [light|standard|deep]
+    wf models [light|standard|deep] [--hint TEXT]
     wf next [dir] [--all] [--json]
     wf brief (--init | --context | --mark-done | --run) [options]
 """
@@ -1324,7 +1324,10 @@ def cmd_brief(args: argparse.Namespace) -> int:
 # ---------------------------------------------------------------------------
 
 def cmd_models(args: argparse.Namespace) -> int:
-    if args.tier:
+    if args.hint is not None:
+        model, _ = split_model_and_plan(args.hint)
+        print(resolve_model_hint(model, args.tier or "standard"))
+    elif args.tier:
         print(MODEL_HINTS[args.tier])
     else:
         for tier, hint in MODEL_HINTS.items():
@@ -1584,27 +1587,33 @@ def inspect_repo_next(repo: Path) -> dict:
     return info
 
 
-def supplemental_model_options(info: dict) -> str:
-    """Offer cross-harness choices when a saved hint is incomplete."""
-    if info["next_skill"] in ("", "none"):
-        return ""
-    hint = info["model"].lower()
+def resolve_model_hint(model: str, fallback_tier: str) -> str:
+    """Resolve an older hint to the shared model choices."""
+    hint = model.lower()
     if all(label in hint for label in ("claude code:", "codex:", "antigravity:")):
-        return ""
+        return model
 
     if re.search(r"\b(opus|astra|carbon)\b", hint):
-        tier = "deep"
-    elif re.search(r"\b(sonnet|sol|neon)\b", hint):
-        tier = "standard"
-    elif re.search(r"\b(haiku|luna|hydrogen)\b", hint):
-        tier = "light"
-    elif info["next_skill"] in ("grill", "slop-audit", "security-audit"):
-        tier = "deep"
-    elif info["next_skill"] == "release-promote":
-        tier = "light"
+        return MODEL_HINTS["deep"]
+    if re.search(r"\b(sonnet|sol|neon)\b", hint):
+        return MODEL_HINTS["standard"]
+    if re.search(r"\b(haiku|luna|hydrogen)\b", hint):
+        return MODEL_HINTS["light"]
+    return MODEL_HINTS[fallback_tier]
+
+
+def supplemental_model_options(info: dict) -> str:
+    skill = info["next_skill"]
+    if skill in ("", "none"):
+        return ""
+    if skill in ("grill", "slop-audit", "security-audit"):
+        fallback_tier = "deep"
+    elif skill == "release-promote":
+        fallback_tier = "light"
     else:
-        tier = "standard"
-    return MODEL_HINTS[tier]
+        fallback_tier = "standard"
+    choices = resolve_model_hint(info["model"], fallback_tier)
+    return choices if choices != info["model"] else ""
 
 
 def format_repo_next(info: dict) -> str:
@@ -1752,6 +1761,7 @@ def main() -> int:
 
     p_models = sub.add_parser("models", help="Show recommended models and effort by workload")
     p_models.add_argument("tier", nargs="?", choices=tuple(MODEL_HINTS))
+    p_models.add_argument("--hint", help="Resolve a saved model hint to choices for all three harnesses")
     p_models.set_defaults(func=cmd_models)
 
     p_next = sub.add_parser("next", help="Show saved next step, model hint, and prompt (0 tokens)")

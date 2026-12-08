@@ -58,17 +58,18 @@ step without copy-pasting prompts or digging through old chat history.
      Antigravity. Use the three choices in the saved hint when present. For an
      incomplete hint, keep the saved preference visible and show the
      `Options` from `wf next` (or `model_options` from its JSON output).
-     If you resolved a different task after the freshness check, use
-     `wf models <tier>` for that task. Apply the same fallback if `wf next`
-     could not supply options.
+     If the freshness check changes the task or `wf next` could not supply
+     options, run `wf models <tier> --hint "<saved hint>"` for the resolved
+     task, or `wf models <tier>` if it has no saved hint.
    - Compare your current model, reasoning effort, and `/plan` mode (when
      exposed by the harness) against those choices and the resolved Plan mode.
      Both the saved preferences and the added model and effort pairs are matches.
    - If mismatched, highlight the mismatch clearly in the recap and let the user
      know they can **switch model, effort, or `/plan` right here** (for example
      via `/model` or `/plan`) before replying `yes`, or switch to another
-     harness/chat using a copy-pasteable `Next chat:` fallback (`Use the next
-     skill.` plus the resolved prompt).
+     harness/chat using a copy-pasteable `Next chat:` fallback with all three
+     choices and the resolved Plan mode (`Use the next skill.` plus the
+     resolved prompt).
    - *(If the harness does not expose your current model or effort level, skip
      the mismatch warning rather than guessing, while still showing the
      recommended `Model` and `/plan` clearly in Step 5 so the user can adjust
@@ -104,7 +105,7 @@ can read it reliably:
 - **Branch:** <branch> (at `<short-sha>`)
 - **Last completed:** <1-line summary of what just finished>
 - **Next skill:** <skill-name | none>
-- **Model:** <saved hint or full wf models output for the chosen tier>
+- **Model:** <full wf models output for the chosen tier or resolved hint>
 - **Plan mode:** Yes | No
 - **Prompt:** <harness-neutral one-line prompt>
 - **Read first:** <comma-separated file paths, or none>
