@@ -8,7 +8,7 @@ Subcommands:
     wf init <dir> --stack <python-react|ts-monorepo|node|minimal> [--name <name>] [--manual-test-target TARGET]
     wf adopt <dir> [--dry-run] [--manual-test-target TARGET]
     wf doctor [dir]
-    wf update <dir> [--dry-run]
+    wf update <dir> [--dry-run] [--force]
     wf models [light|standard|deep] [--hint TEXT]
     wf next [dir] [--all] [--json]
     wf brief (--init | --context | --mark-done | --run) [options]
@@ -669,6 +669,9 @@ def cmd_update(args: argparse.Namespace) -> int:
         src_text = src.read_text(encoding="utf-8")
         if dst.is_file() and dst.read_text(encoding="utf-8") == src_text:
             log(f"  ok      {dst} is up to date")
+            continue
+        if dst.is_file() and not args.force:
+            log(f"  skip    {dst} differs from the shared script; --force overwrites local changes")
             continue
         log(f"  update  {dst}")
         if not dry:
@@ -1839,6 +1842,7 @@ def main() -> int:
     p_update = sub.add_parser("update", help="Update managed shared scripts in an adopted repo")
     p_update.add_argument("dir")
     p_update.add_argument("--dry-run", action="store_true")
+    p_update.add_argument("--force", action="store_true", help="Overwrite scripts that differ from the shared copy")
     p_update.set_defaults(func=cmd_update)
 
     p_doc = sub.add_parser("doctor", help="Check global harness sync and optional project parity")

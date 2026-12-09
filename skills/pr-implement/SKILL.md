@@ -58,7 +58,10 @@ Execute **one scoped task ("PR") only** per chat session so context stays small 
    models changed, update `docs/api/` (and `docs/CHANGELOG.md` / `docs/README.md`
    if user-facing; **never edit root `README.md` or `CHANGELOG.md`**).
 8. **Verify & finish.** Run the PR's targeted verify command, linters, and
-   `scripts/spec.py lint`. Commit with the user's git identity only (no AI
+   `scripts/spec.py lint`. If the PR changes frontend behavior (routing, data
+   fetching, caching, or a UI flow), also run the project's end-to-end suite
+   (for example `pnpm e2e`). Do not merge while any of these checks fails, even
+   if it already failed before this PR: fix it, or ask the user. Commit with the user's git identity only (no AI
    co-author trailers), merge locally back into `dev`, and delete the local
    feature branch (unless the user asked to keep the branch open for review).
    Mark the item `done`, clear `Resume:`, remove `.plans/handoff.md` if this PR

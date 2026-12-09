@@ -20,6 +20,21 @@ class TestWfSetup(unittest.TestCase):
             self.assertEqual(wf.main(), 0)
         return prompt.call_count
 
+    def test_update_keeps_a_locally_changed_script_unless_forced(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            (repo / ".workflow.toml").write_text("version = 1\n")
+            (repo / "scripts").mkdir()
+            local = repo / "scripts" / "spec.py"
+            local.write_text("# local change\n")
+
+            self.run_setup("update", repo)
+            self.assertEqual(local.read_text(), "# local change\n")
+            self.assertTrue((repo / "scripts" / "loc_ratchet.py").is_file())
+
+            self.run_setup("update", repo, "--force")
+            self.assertEqual(local.read_text(), (wf.WORKFLOW_ROOT / "scripts" / "spec.py").read_text())
+
     def test_first_run_prompts_and_saves_target_for_init_and_adopt(self):
         for command, answer, target in (
             ("init", "1", "local-dev"),
