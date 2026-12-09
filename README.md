@@ -13,8 +13,8 @@ documentation and quality checks.
    - **`grill`:** Clarify open decisions before writing specs or code. If you
      don't name features upfront, `grill` checks the backlog and asks what you
      want to shape; if you paste a mixed checklist (for example from Org-mode),
-     it sorts out `quick-fix` bugs and parks deferred items in `docs/backlog.md`
-     (or `BACKLOG.md`). You can grill a handful of features sequentially in one
+     it sorts out `quick-fix` bugs and parks deferred items in `BACKLOG.md`.
+     You can grill a handful of features sequentially in one
      chat—each settled feature is saved to `.plans/grill-notes.md` (with agreed
      terms in `docs/glossary.md` and hard-to-reverse choices in `docs/adr/`).
    - **`spec-author`:** In a fresh chat, reads `.plans/grill-notes.md` and
