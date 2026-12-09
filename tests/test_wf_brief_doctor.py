@@ -25,6 +25,7 @@ def init_temp_repo(root: Path, name: str) -> Path:
     subprocess.run(["git", "-C", str(repo), "init", "-b", "dev"], check=True, capture_output=True)
     subprocess.run(["git", "-C", str(repo), "config", "user.name", "Test User"], check=True)
     subprocess.run(["git", "-C", str(repo), "config", "user.email", "test@example.com"], check=True)
+    (repo / ".workflow.toml").write_text("version = 1\n", encoding="utf-8")
     (repo / "app.txt").write_text("hello\n", encoding="utf-8")
     subprocess.run(["git", "-C", str(repo), "add", "."], check=True)
     subprocess.run(["git", "-C", str(repo), "commit", "-m", "init"], check=True, capture_output=True)
@@ -46,6 +47,39 @@ def make_brief_args(**overrides: object) -> argparse.Namespace:
     }
     base.update(overrides)
     return argparse.Namespace(**base)
+
+
+def setUpModule() -> None:
+    # Any existing file counts as the "briefs enabled" marker.
+    patcher = mock.patch.object(wf, "BRIEF_MARKER", Path(__file__))
+    patcher.start()
+    unittest.addModuleCleanup(patcher.stop)
+
+
+class TestBriefGates(unittest.TestCase):
+    def test_does_nothing_without_marker_file(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            buf = io.StringIO()
+            with (
+                mock.patch.object(wf, "BRIEF_MARKER", root / "missing"),
+                mock.patch.object(wf, "BRIEFS_ROOT", root / "briefs"),
+                mock.patch.object(wf.subprocess, "run") as run,
+                redirect_stdout(buf),
+            ):
+                self.assertEqual(wf.cmd_brief(make_brief_args(context=False, run=True)), 0)
+            run.assert_not_called()
+            self.assertIn("BRIEF_DISABLED", buf.getvalue())
+            self.assertFalse((root / "briefs").exists())
+
+    def test_skips_repos_without_workflow_toml(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            init_temp_repo(root, "opted-in")
+            (init_temp_repo(root, "opted-out") / ".workflow.toml").unlink()
+            with mock.patch.object(wf, "CODE_ROOT", root):
+                names = [r["name"] for r in wf.discover_changed_repos({})]
+            self.assertEqual(names, ["opted-in"])
 
 
 class TestBriefDoctorHook(unittest.TestCase):

@@ -1,5 +1,7 @@
 # Workflow changes
 
+- `wf brief` runs only where `~/.config/wf-brief-enabled` exists, and only reads
+  repos with a `.workflow.toml` file.
 - Workflow-only rules in `global/RULES.md` now apply only to repos with a
   `.workflow.toml` file. Added that file to this repo so the rules still apply
   here.

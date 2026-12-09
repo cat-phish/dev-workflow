@@ -30,6 +30,17 @@ same profile is Standard work even if the resulting commit only records the
 result. If the sandbox blocks a Git write, use the harness's approval path for
 that command and keep running independent checks where possible.
 
+## Where the daily brief runs
+
+`wf brief` does nothing unless `~/.config/wf-brief-enabled` exists. Create it only
+on the machine that should produce briefs:
+
+```sh
+mkdir -p ~/.config && touch ~/.config/wf-brief-enabled
+```
+
+The brief only reads repos under `~/code` that have a `.workflow.toml` file.
+
 ## Daily brief model
 
 `wf brief --run` uses `--model` first, then `WF_BRIEF_MODEL`. Without an

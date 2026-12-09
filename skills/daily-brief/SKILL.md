@@ -26,6 +26,8 @@ against project repos and strictly bounded to protect subscription usage.
 
 1. **Detect changed repos only.** Run:
    `wf brief --context`
+   - If it outputs `BRIEF_DISABLED`, stop immediately and tell the user
+     briefs are turned off on this machine. Do not create the marker file.
    - If it outputs `NO_CHANGES`, stop immediately and tell the user nothing
      changed since the last brief (zero extra reads).
    - Note the exact `Target brief path:` and `Open findings path:` printed by

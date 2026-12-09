@@ -38,6 +38,8 @@ HOME = Path.home()
 CODE_ROOT = Path(os.environ.get("WF_CODE_ROOT", str(HOME / "code"))).resolve()
 BRIEFS_ROOT = Path(os.environ.get("WF_BRIEFS_ROOT", str(CODE_ROOT / "briefs"))).resolve()
 BRIEFS_STATE = BRIEFS_ROOT / ".state.json"
+# Briefs run only on machines where this file exists.
+BRIEF_MARKER = HOME / ".config" / "wf-brief-enabled"
 
 DEFAULT_BRIEF_IGNORE = ["briefs", "dev-workflow"]
 BRIEF_CLAUDE_ALLOWED_TOOLS = ",".join(
@@ -994,7 +996,7 @@ def discover_changed_repos(state: dict) -> list[dict]:
     for entry in sorted(CODE_ROOT.iterdir()):
         if not entry.is_dir() or entry.name.startswith(".") or entry.name in ignore:
             continue
-        if not (entry / ".git").exists():
+        if not (entry / ".git").exists() or not (entry / ".workflow.toml").is_file():
             continue
 
         rc_head, head_sha = run_git(entry, "rev-parse", "HEAD")
@@ -1232,6 +1234,10 @@ def init_briefs_dir() -> None:
 
 
 def cmd_brief(args: argparse.Namespace) -> int:
+    if not BRIEF_MARKER.is_file():
+        log(f"BRIEF_DISABLED: daily briefs are off on this machine (to enable: touch {BRIEF_MARKER})")
+        return 0
+
     if args.init:
         init_briefs_dir()
         log(f"Initialized {BRIEFS_ROOT} (state: {BRIEFS_STATE})")
@@ -1247,7 +1253,7 @@ def cmd_brief(args: argparse.Namespace) -> int:
         for entry in sorted(CODE_ROOT.iterdir()):
             if not entry.is_dir() or entry.name.startswith(".") or entry.name in ignore:
                 continue
-            if not (entry / ".git").exists():
+            if not (entry / ".git").exists() or not (entry / ".workflow.toml").is_file():
                 continue
             rc, sha = run_git(entry, "rev-parse", "HEAD")
             _, branch = run_git(entry, "branch", "--show-current")
