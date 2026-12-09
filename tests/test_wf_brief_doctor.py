@@ -154,6 +154,37 @@ class TestBriefModel(unittest.TestCase):
                             self.assertEqual(command[command.index("--model") + 1], expected_model)
                         self.assertIn(f"(`{reported_model}`)", target.read_text(encoding="utf-8"))
 
+    def test_claude_run_allows_read_only_git_diff_inspection(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            target = root / "brief.md"
+            argv = ["wf", "brief", "--run", "--harness", "claude"]
+            with (
+                mock.patch.object(sys, "argv", argv),
+                mock.patch.object(wf, "CODE_ROOT", root),
+                mock.patch.object(wf, "init_briefs_dir"),
+                mock.patch.object(wf, "load_brief_state", return_value={}),
+                mock.patch.object(wf, "discover_changed_repos", return_value=[{"name": "demo", "branch": "dev"}]),
+                mock.patch.object(wf, "brief_target_path", return_value=target),
+                mock.patch.object(wf.tempfile, "gettempdir", return_value=tmp),
+                mock.patch.object(wf.subprocess, "run", return_value=subprocess.CompletedProcess([], 1)) as run,
+                redirect_stdout(io.StringIO()),
+            ):
+                self.assertEqual(wf.main(), 1)
+                command = run.call_args.args[0]
+                allowed = command[command.index("--allowedTools") + 1].split(",")
+                for expected in (
+                    "Bash(wf brief *)",
+                    "Bash(git -C * diff)",
+                    "Bash(git -C * diff *)",
+                    "Bash(git -C * show *)",
+                    "Bash(git -C * log *)",
+                    "Bash(git -C * status *)",
+                ):
+                    self.assertIn(expected, allowed)
+                for forbidden in ("commit", "checkout", "push", "reset", "add", "clean"):
+                    self.assertFalse(any(forbidden in entry for entry in allowed))
+
 
 if __name__ == "__main__":
     unittest.main()

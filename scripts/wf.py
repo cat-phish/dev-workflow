@@ -40,6 +40,32 @@ BRIEFS_ROOT = Path(os.environ.get("WF_BRIEFS_ROOT", str(CODE_ROOT / "briefs"))).
 BRIEFS_STATE = BRIEFS_ROOT / ".state.json"
 
 DEFAULT_BRIEF_IGNORE = ["briefs", "dev-workflow"]
+BRIEF_CLAUDE_ALLOWED_TOOLS = ",".join(
+    [
+        "Read",
+        "Grep",
+        "Glob",
+        "WebSearch",
+        "Write",
+        "Bash(wf brief *)",
+        "Bash(git -C * diff)",
+        "Bash(git -C * diff *)",
+        "Bash(git -C * show)",
+        "Bash(git -C * show *)",
+        "Bash(git -C * log)",
+        "Bash(git -C * log *)",
+        "Bash(git -C * status)",
+        "Bash(git -C * status *)",
+        "Bash(git diff)",
+        "Bash(git diff *)",
+        "Bash(git show)",
+        "Bash(git show *)",
+        "Bash(git log)",
+        "Bash(git log *)",
+        "Bash(git status)",
+        "Bash(git status *)",
+    ]
+)
 MODEL_HINTS = {
     "light": "Claude Code: Haiku 5.5 (Low), Codex: GPT-6 Luna (High), Antigravity: Gemini 4 Hydrogen (Low)",
     "standard": "Claude Code: Sonnet 5.5 (Medium), Codex: GPT-6.2 Sol (Medium), Antigravity: Gemini 4 Neon (Medium)",
@@ -1279,7 +1305,8 @@ def cmd_brief(args: argparse.Namespace) -> int:
 
             prompt = (
                 "Follow the daily-brief skill strictly. Run `wf brief --context`, "
-                "inspect only the changed repos within the 12-file / 2-search cap, "
+                "inspect only the changed repos within the 12-file / 2-search cap "
+                "(use read-only `git -C <repo> diff` / `git -C <repo> show` to inspect actual diffs), "
                 f"write a plain-language brief (under 180 lines, junior-dev readable) to {target}, "
                 "and finish by running `wf brief --mark-done`. Never edit project code."
             )
@@ -1295,7 +1322,7 @@ def cmd_brief(args: argparse.Namespace) -> int:
                     "--model",
                     model,
                     "--allowedTools",
-                    "Read,Grep,Glob,WebSearch,Write,Bash(wf brief *)",
+                    BRIEF_CLAUDE_ALLOWED_TOOLS,
                 ]
             elif args.harness == "codex":
                 cmd = ["codex", "exec", "--cd", str(CODE_ROOT)]
