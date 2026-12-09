@@ -45,6 +45,15 @@ systemctl --user daemon-reload
 ```
 
 The refreshed service drops the old service-wide Sonnet override, which could
-otherwise be passed to Codex. Keep deliberate model overrides in
-`~/.config/wf-daily-brief.env` and choose a model supported by the configured
-harness.
+otherwise be passed to Codex, and raises `WF_BRIEF_MAX_TURNS` to `15` to give
+headroom for reading diffs and updating `~/code/briefs/docs/open-findings.md`.
+Keep deliberate model overrides in `~/.config/wf-daily-brief.env` and choose a
+model supported by the configured harness.
+
+## Open debrief findings
+
+`wf brief --init` and `wf brief --context` maintain a short-lived triage inbox
+at `~/code/briefs/docs/open-findings.md` (capped at ~20 items / ~80 lines).
+Each nightly brief updates it for changed repos only—removing fixed items,
+leaving untouched repos alone, and flagging items older than 14 days so they
+can be promoted to a repo's `BACKLOG.md` or dropped.

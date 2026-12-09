@@ -13,9 +13,12 @@ against project repos and strictly bounded to protect subscription usage.
 
 ## Budget Guardrails (Hard Limits)
 - Never edit code, run test suites, or modify git state in any project repo.
+  Only write the daily brief and `open-findings.md` under `~/code/briefs/docs/`.
 - Read at most **12 targeted files** total across changed repos and run at most
   **2 targeted web searches** (only if a concrete technical question needs it).
-- Spawn **0 subagents**. Keep the finished brief under **180 lines**.
+  Reading `open-findings.md` does not count toward the 12-file repo cap.
+- Spawn **0 subagents**. Keep the finished brief under **180 lines** and
+  `open-findings.md` under **20 items / 80 lines**.
 - Write in plain, concrete prose a junior developer can read over coffee (no
   hype, filler, or jargony quips).
 
@@ -25,17 +28,26 @@ against project repos and strictly bounded to protect subscription usage.
    `wf brief --context`
    - If it outputs `NO_CHANGES`, stop immediately and tell the user nothing
      changed since the last brief (zero extra reads).
-   - Note the exact `Target brief path:` printed by the command.
+   - Note the exact `Target brief path:` and `Open findings path:` printed by
+     the command.
+   - Read `Open findings path` if it exists so you know which prior findings
+     are still open.
 2. **Focused investigation.** For each repo listed in the digest (skipping all
    others):
-   - Review the recent commits, dirty files, and active `.plans/` notes.
+   - Review the recent commits, diffs (`git -C <repo> diff` / `git -C <repo> show`),
+     dirty files, and active `.plans/` notes.
+   - Check whether any existing item for that repo in `open-findings.md` was
+     fixed in today's changes. **Never inspect untouched repos** just to
+     re-check old open findings.
    - Pick **1–2 high-value follow-up angles** per active repo: e.g. a subtle
      edge case in today's diff, a cleaner library/pattern for tomorrow's next
      PR, or an unresolved backlog question directly tied to today's work.
 3. **Write the brief** to the exact `Target brief path` under
    `~/code/briefs/docs/YYYY/MM-Month/WNN/YYYY-MM-DD.md` (append an
    `## Update (HH:MM)` section if a brief already exists for today):
-   - **Summary** (3–5 bullets across active repos)
+   - **Summary** (3–5 bullets across active repos; if older unaddressed items
+     remain, include a 1-line pointer to `open-findings.md` instead of repeating
+     their full text)
    - **Per-Project Findings** (what moved, 1–2 concrete observations or risks,
      and small options table if a decision is needed)
    - **Suggested Next Moves** (small 1–3 step sketch for tomorrow; label any
@@ -47,5 +59,14 @@ against project repos and strictly bounded to protect subscription usage.
      `Global wf doctor warnings` section; omit completely when clean)* — list
      each warning and its suggested fix (usually `wf sync-global`).
    - **Open Questions** (≤ 4 crisp decisions for the user)
-4. **Update state.** Only after the file is saved, run:
+4. **Update `open-findings.md`** at the exact `Open findings path` (keep it a
+   short-lived triage inbox, not a second backlog):
+   - Group open items by repo, 1–2 lines each:
+     `- [YYYY-MM-DD] <issue> (<file:line>)`
+   - Remove items confirmed fixed in today's changed repos.
+   - Leave items for untouched repos unchanged.
+   - Add new unaddressed findings from today that are worth keeping on radar.
+   - Flag items older than 14 days with `(stale — promote to BACKLOG.md or drop)`.
+   - Keep the file under **20 items / 80 lines** total.
+5. **Update state.** Only after both files are saved, run:
    `wf brief --mark-done`

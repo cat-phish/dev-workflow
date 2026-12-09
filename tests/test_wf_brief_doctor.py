@@ -66,6 +66,8 @@ class TestBriefDoctorHook(unittest.TestCase):
             self.assertEqual(rc, 0)
             out = buf.getvalue()
             self.assertIn("## demo", out)
+            self.assertIn(f"Open findings path: {briefs / 'docs' / 'open-findings.md'}", out)
+            self.assertTrue((briefs / "docs" / "open-findings.md").is_file())
             self.assertNotIn("Global wf doctor warnings", out)
 
     def test_context_appends_only_warn_lines_when_global_drift_exists(self) -> None:
@@ -184,6 +186,8 @@ class TestBriefModel(unittest.TestCase):
                     self.assertIn(expected, allowed)
                 for forbidden in ("commit", "checkout", "push", "reset", "add", "clean"):
                     self.assertFalse(any(forbidden in entry for entry in allowed))
+                self.assertEqual(command[command.index("--max-turns") + 1], "15")
+                self.assertIn("open-findings.md", command[command.index("-p") + 1])
 
 
 if __name__ == "__main__":

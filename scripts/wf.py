@@ -1201,6 +1201,10 @@ def write_brief_failure(
         target.write_text(body, encoding="utf-8")
 
 
+def brief_open_findings_path() -> Path:
+    return BRIEFS_ROOT / "docs" / "open-findings.md"
+
+
 def init_briefs_dir() -> None:
     BRIEFS_ROOT.mkdir(parents=True, exist_ok=True)
     (BRIEFS_ROOT / "docs").mkdir(parents=True, exist_ok=True)
@@ -1210,6 +1214,14 @@ def init_briefs_dir() -> None:
             "# Daily Briefs\n\n"
             "End-of-day research briefs generated across active projects under `~/code`.\n"
             "Browse by Year -> Month -> ISO Week under `docs/`.\n",
+            encoding="utf-8",
+        )
+    open_findings = brief_open_findings_path()
+    if not open_findings.exists():
+        open_findings.write_text(
+            "# Open Debrief Findings\n\n"
+            "Short-lived triage inbox for unaddressed findings from nightly briefs (cap: ~20 items, ~80 lines).\n"
+            "Delete a line or move it to a repo's `BACKLOG.md` once triaged.\n",
             encoding="utf-8",
         )
     if not BRIEFS_STATE.exists():
@@ -1245,6 +1257,7 @@ def cmd_brief(args: argparse.Namespace) -> int:
 
     changed = discover_changed_repos(state)
     target = brief_target_path()
+    open_findings = brief_open_findings_path()
 
     if args.context:
         if not changed:
@@ -1252,6 +1265,7 @@ def cmd_brief(args: argparse.Namespace) -> int:
             return 0
         log(f"Last run: {state.get('last_run') or 'never (defaulting to last 24h)'}")
         log(f"Target brief path: {target}")
+        log(f"Open findings path: {open_findings}")
         log(f"Changed repos ({len(changed)}):")
         for r in changed:
             log(f"\n## {r['name']} (branch: {r['branch']}, head: {r['head_sha'][:8]})")
@@ -1308,6 +1322,7 @@ def cmd_brief(args: argparse.Namespace) -> int:
                 "inspect only the changed repos within the 12-file / 2-search cap "
                 "(use read-only `git -C <repo> diff` / `git -C <repo> show` to inspect actual diffs), "
                 f"write a plain-language brief (under 180 lines, junior-dev readable) to {target}, "
+                f"update the bounded open-findings inbox at {open_findings}, "
                 "and finish by running `wf brief --mark-done`. Never edit project code."
             )
             model = args.model
@@ -1848,7 +1863,7 @@ def main() -> int:
     p_brief.add_argument("--run", action="store_true", help="Run bounded brief via Claude or Codex")
     p_brief.add_argument("--dry-run", action="store_true", help="Check idle guard and print command without invoking harness")
     p_brief.add_argument("--harness", choices=("claude", "codex"), default=os.environ.get("WF_BRIEF_HARNESS", "claude"))
-    p_brief.add_argument("--max-turns", type=int, default=int(os.environ.get("WF_BRIEF_MAX_TURNS", "12")))
+    p_brief.add_argument("--max-turns", type=int, default=int(os.environ.get("WF_BRIEF_MAX_TURNS", "15")))
     p_brief.add_argument("--model", default=os.environ.get("WF_BRIEF_MODEL") or None,
                          help="Model override (defaults to WF_BRIEF_MODEL, then Sonnet for Claude or the Codex configuration)")
     p_brief.add_argument("--min-idle-minutes", type=int, default=int(os.environ.get("WF_BRIEF_IDLE_MINUTES", "0")),
