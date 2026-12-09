@@ -45,9 +45,12 @@ against project repos and strictly bounded to protect subscription usage.
 3. **Write the brief** to the exact `Target brief path` under
    `~/code/briefs/docs/YYYY/MM-Month/WNN/YYYY-MM-DD.md` (append an
    `## Update (HH:MM)` section if a brief already exists for today):
-   - **Summary** (3–5 bullets across active repos; if older unaddressed items
-     remain, include a 1-line pointer to `open-findings.md` instead of repeating
-     their full text)
+   - **Summary** (3–5 bullets across active repos)
+   - **Still Open (from previous briefs)** *(only include if `open-findings.md`
+     has notable unaddressed items; omit when empty)* — briefly mention any
+     still-open issues worth keeping on radar (even from untouched repos,
+     without inspecting their code) as short 1-line reminders, and point to
+     `open-findings.md` for the full list.
    - **Per-Project Findings** (what moved, 1–2 concrete observations or risks,
      and small options table if a decision is needed)
    - **Suggested Next Moves** (small 1–3 step sketch for tomorrow; label any
