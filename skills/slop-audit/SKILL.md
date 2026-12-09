@@ -46,7 +46,7 @@ that implemented most of the cycle.
      Calibrate severity against the project's actual runtime and deployment
      boundary—do not rank theoretical edge cases on unsupported/uninstalled
      versions or unreachable paths as `High` / `Fix now`; defer them as `Low`.
-   - Separate **Fix now (Cooldown PR)** vs **Defer to backlog** (`docs/backlog.md`
+   - Separate **Fix now (Cooldown PR)** vs **Defer to backlog** (`BACKLOG.md`
      or the backlog path in `.workflow.toml`).
    - Ready-to-paste backlog lines for deferred items so they are not lost when
      `.plans/` is cleaned up.

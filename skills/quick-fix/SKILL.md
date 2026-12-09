@@ -29,7 +29,7 @@ features or multi-file redesigns.
 4. **Apply the minimal fix.** Keep the diff tight (follow the `ponytail`
    skill—grep all callers, fix root cause once, smallest complete diff—on
    harnesses without Ponytail hooks). Do not refactor unrelated code; log side
-   discoveries in `docs/backlog.md`.
+   discoveries in `BACKLOG.md`.
 5. **Verify.** Run targeted tests, typecheck, and linter. Confirm the new test
    passes.
 6. **Docs & commit.** Update `docs/CHANGELOG.md` if user-facing (never edit

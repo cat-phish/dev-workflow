@@ -44,7 +44,7 @@ step without copy-pasting prompts or digging through old chat history.
         Resolve the base using the test target rules in that skill before
         choosing the branch to compare.
       - Nothing pending -> say the repo looks caught up and list the top 3–5
-        items from `docs/backlog.md` (or `.workflow.toml`'s `specs.backlog`) if
+        items from `BACKLOG.md` (or `.workflow.toml`'s `specs.backlog`) if
         present.
 3. **Check freshness and human gates (never trust a stale bookmark blindly).**
    - If `.plans/next.md` references a PR in `.plans/cycle-current.md`, verify

@@ -1,7 +1,7 @@
 ---
 name: cycle-plan
 description: >-
-  Triage docs/backlog.md and approved specs into a Shape Up build cycle of
+  Triage BACKLOG.md and approved specs into a Shape Up build cycle of
   vertical PRs, written to a resumable .plans/cycle-current.md playbook.
 ---
 
@@ -16,7 +16,7 @@ deferred items in the backlog until the user asks for a new cycle.
 ## Steps
 
 1. **Gather inputs.** Run `python3 scripts/spec.py list --status Approved` and
-   skim `docs/backlog.md` + `docs/roadmap.md`. Confirm the cycle goal, appetite
+   skim `BACKLOG.md` + `docs/roadmap.md`. Confirm the cycle goal, appetite
    (typically 1–2 weeks), and any unapproved specs that must wait.
 2. **Slice vertically ("tracer bullets").** Break each feature into thin
    end-to-end PRs that leave `dev` working and tested after every merge. Avoid

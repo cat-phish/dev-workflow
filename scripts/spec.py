@@ -75,7 +75,7 @@ def load_config() -> Config:
             raw = tomllib.load(f)
     spec_cfg = raw.get("specs", {})
     specs_rel = spec_cfg.get("dir", "docs/specs")
-    backlog_rel = spec_cfg.get("backlog", "docs/backlog.md")
+    backlog_rel = spec_cfg.get("backlog", "BACKLOG.md")
     test_rels = spec_cfg.get("test_dirs", list(DEFAULT_TEST_DIRS))
     categories = spec_cfg.get("categories", DEFAULT_CATEGORIES)
     sections = tuple(spec_cfg.get("sections", DEFAULT_SECTIONS))

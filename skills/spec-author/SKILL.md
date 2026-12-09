@@ -36,7 +36,7 @@ feature) in one chat.
 3. **Never guess.** Put unresolved user-facing or domain questions under
    `## Open questions` and flag them clearly for the user.
 4. **Keep indexes in sync.** Update `docs/specs/000-overview.md` and link each
-   matching backlog entry in `docs/backlog.md` (or `BACKLOG.md`) if applicable.
+   matching backlog entry in `BACKLOG.md` if applicable.
 5. **Validate and clean up scratch notes.**
    - Run `python3 scripts/spec.py lint` and fix any format errors.
    - Once all features from `.plans/grill-notes.md` are captured in their Draft

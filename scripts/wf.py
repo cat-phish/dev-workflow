@@ -521,7 +521,7 @@ def workflow_toml_content(
     project_name: str,
     stack: str,
     specs_dir: str = "docs/specs",
-    backlog: str = "docs/backlog.md",
+    backlog: str = "BACKLOG.md",
     *,
     manual_test_target: str | None = None,
 ) -> str:
@@ -619,9 +619,9 @@ def cmd_adopt(args: argparse.Namespace) -> int:
     specs_dir = "docs/specs"
     if not (target / "docs" / "specs").is_dir() and (target / "specs").is_dir():
         specs_dir = "specs"
-    backlog = "docs/backlog.md"
-    if not (target / "docs" / "backlog.md").is_file() and (target / "BACKLOG.md").is_file():
-        backlog = "BACKLOG.md"
+    backlog = "BACKLOG.md"
+    if not (target / "BACKLOG.md").is_file() and (target / "docs" / "backlog.md").is_file():
+        backlog = "docs/backlog.md"
 
     stack = "minimal"
     if (target / "backend" / "pyproject.toml").is_file():

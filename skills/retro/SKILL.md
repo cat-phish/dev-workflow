@@ -28,7 +28,7 @@ not spin up a new spec or micro-cycle before the current cycle is wrapped up.
 1. **Gather signals.** Review the recent `.plans/audits/*.md` report, git log
    of fixup/revert commits in the cycle, and any friction the user mentions.
    Verify that every deferred item from the audit was actually copied into the
-   project backlog (`docs/backlog.md` or `.workflow.toml`'s `specs.backlog`) so
+   project backlog (`BACKLOG.md` or `.workflow.toml`'s `specs.backlog`) so
    nothing is lost during cleanup.
 2. **List top 3–5 friction points** (what happened, root cause, and which
    priority tier 1/2/3 fixes it).

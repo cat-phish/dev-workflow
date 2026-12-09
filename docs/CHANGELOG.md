@@ -1,5 +1,8 @@
 # Workflow changes
 
+- The backlog now defaults to `BACKLOG.md` in the project root, so it is easy to
+  find in agent-docs-viewer. `wf adopt` still keeps an existing `docs/backlog.md`
+  if there is no root file.
 - `wf brief` runs only where `~/.config/wf-brief-enabled` exists, and only reads
   repos with a `.workflow.toml` file.
 - Workflow-only rules in `global/RULES.md` now apply only to repos with a

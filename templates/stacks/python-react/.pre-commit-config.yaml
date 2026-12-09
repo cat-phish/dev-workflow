@@ -32,7 +32,7 @@ repos:
         name: spec & backlog lint
         entry: python3 scripts/spec.py lint
         language: system
-        files: ^(docs/specs/.*\.md|docs/backlog\.md|\.workflow\.toml)$
+        files: ^(docs/specs/.*\.md|BACKLOG\.md|\.workflow\.toml)$
         pass_filenames: false
       - id: loc-ratchet
         name: source file size ratchet
