@@ -91,6 +91,23 @@ Use Plan mode when you want to review the approach before edits begin.
 `wf next` shows the saved model hint and Plan mode recommendation when available.
 See the [workflow model guide](docs/README.md) for details.
 
+## Which repos use the workflow
+
+A repo uses the workflow only if it has a `.workflow.toml` file in its root.
+`wf init` and `wf adopt` create that file.
+
+`global/RULES.md` is loaded in every project, so it has two parts:
+
+- **Part 1, every project:** commit attribution, not editing the root README or
+  changelog, writing style, voice dictation, and short replies.
+- **Part 2, workflow repos only:** `dev` branching, `docs/` drafts, cycles,
+  `.plans/` files, and model hints.
+
+In a repo without `.workflow.toml` (for example, a Nix config), agents are told
+to ignore Part 2 and to use workflow skills only when you ask for one by name.
+This is an instruction to the agent, not something `wf` enforces. To opt a repo
+out, delete its `.workflow.toml`.
+
 ## Layout
 
 ```text

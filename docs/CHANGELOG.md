@@ -1,5 +1,8 @@
 # Workflow changes
 
+- Workflow-only rules in `global/RULES.md` now apply only to repos with a
+  `.workflow.toml` file. Added that file to this repo so the rules still apply
+  here.
 - `wf init` and `wf adopt` ask where manual release testing happens when they
   create `.workflow.toml` in a terminal. Scripts can pass `--manual-test-target
   local-dev` or `--manual-test-target testing-branch`. Without a selection,

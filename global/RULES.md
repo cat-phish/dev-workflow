@@ -1,34 +1,50 @@
 # Global Agent Rules
 
-These rules apply across every project and harness (Claude Code, Codex, Antigravity).
+These rules apply across every harness (Claude Code, Codex, Antigravity).
+
+- **Part 1** applies to every project.
+- **Part 2** applies only to repos that opted into the dev workflow.
+
+# Part 1: Every Project
 
 ## Git & Attribution
 - Never author or co-author commits as an AI unless explicitly requested for that commit.
 - Use only the user's configured git identity: no `Co-Authored-By` AI trailers, no "Generated with ..." lines, and no `--author` overrides. The same applies to PR descriptions.
-- Solo-dev local-merge workflow: "PR" in plans and skills means one small, scoped unit of work—**not** a GitHub Pull Request for every step.
-- Never open (or tell the user to open) a GitHub PR into `dev` unless explicitly requested. Reserve GitHub PRs for `testing -> main` releases or large/risky changes where the user asks for remote review.
-- For normal tasks: use a short-lived local branch off `dev` (or commit straight to `dev` for trivial 1-commit fixes). Once checks pass, merge locally into `dev` and delete the local branch so unmerged branches do not pile up.
 
 ## Human-Owned User Docs
 - Never edit a project's root `README.md`, root `CHANGELOG.md`, or official user-facing release notes unless explicitly asked for that specific file.
-- Keep agent-maintained reference drafts in `docs/README.md` and `docs/CHANGELOG.md` so the user can hand-write public docs from them.
 
 ## Writing Style (Human-Readable Docs & Briefs)
 - Write docs, specs, ADRs, API guides, and briefs in plain, concrete language that a junior developer or recent CS graduate can follow without guessing.
 - Avoid AI filler, hype, marketing words ("seamless", "robust", "delve", "leverage", "game-changer"), clever puns, and dramatic headers.
-- State what a component does, why it exists, and give concrete examples. Define project-specific terms in `docs/glossary.md`.
+- State what a component does, why it exists, and give concrete examples.
 
 ## Voice Dictation
 - The user frequently uses voice dictation (PC and phone). Silently infer obvious homophones or transcription slips from technical context (for example, "slot" -> "slop"); only ask when ambiguity could change a design or code decision.
 
 ## Token & Context Hygiene
 - Keep chat replies concise and direct. Do not repeat file contents already in context; read only the lines or spec sections needed.
+- If the sandbox blocks an authorized Git write, identify the exact failed command and confirm the restriction. Use the harness's approval path for that command when available. Continue in-scope inspection and verification that can run safely without the Git write. If approval is denied or unavailable, report which steps remain blocked and what you verified.
+- Background jobs and subagents: wait for completion notifications rather than polling; never wake an idle agent just to ask for status. At most 2 helper agents at once; use cheaper/faster models for read-only search.
+- Suggest `/compact` or a fresh chat only when context is genuinely large at a natural break; never right after a compact or a small task, and do not repeat if ignored.
+
+# Part 2: Dev Workflow Repos Only
+
+Apply Part 2 only if the repo root contains `.workflow.toml`. Otherwise ignore all of Part 2: do not use workflow skills unless the user asks for one by name, do not create `.plans/` or other workflow files, and follow the repo's own branching and docs conventions.
+
+## Branching & Merging
+- Solo-dev local-merge workflow: "PR" in plans and skills means one small, scoped unit of work—**not** a GitHub Pull Request for every step.
+- Never open (or tell the user to open) a GitHub PR into `dev` unless explicitly requested. Reserve GitHub PRs for `testing -> main` releases or large/risky changes where the user asks for remote review.
+- For normal tasks: use a short-lived local branch off `dev` (or commit straight to `dev` for trivial 1-commit fixes). Once checks pass, merge locally into `dev` and delete the local branch so unmerged branches do not pile up.
+
+## Docs
+- Keep agent-maintained reference drafts in `docs/README.md` and `docs/CHANGELOG.md` so the user can hand-write public docs from them.
+- Define project-specific terms in `docs/glossary.md`.
+
+## Cycles, Handoffs & Model Hints
 - Never start a new sprint/cycle, create `.plans/cycle-current.md`, or pull unrelated backlog items into a plan unless the user explicitly asks to run `cycle-plan` or start a cycle. Treat daily-brief follow-ups and localized fixes as `quick-fix` scope by default and stop cleanly once the requested fix is verified and committed.
 - Never run two separate tasks/PRs in one chat, and never start coding in the same chat used for design grilling. After saving a plan, spec, handoff, or completing a step in an **already-active** multi-step sequence (an existing `.plans/cycle-current.md`, an approved spec awaiting `cycle-plan`, or a Cooldown gate), print a short `Next chat:` line with the recommended **model, reasoning effort, and `/plan` flag** followed by a harness-neutral one-line prompt the user can paste into any fresh chat (use `Use the <skill> skill ...`, never a harness-specific `/<skill>` or `$<skill>` prefix). Do **not** invent a `Next chat:` task from `BACKLOG.md` / `docs/backlog.md` after a standalone fix.
 - Whenever you print a `Next chat:` block inside a project repo, **also write/overwrite `.plans/next.md`** using the fields defined in the `next` skill (`Updated`, `Branch`, `Last completed`, `Next skill`, `Model`, `Plan mode`, `Prompt`, `Read first`, `Waiting on`) so the user can resume later with `Use the next skill` (or `/next` / `$next`) or check from the terminal with `wf next`. When a standalone fix, task, or cycle finishes cleanly with no further active step, delete `.plans/next.md` if present.
 - Every model recommendation for a workflow task must show a model and effort for Claude Code, Codex, and Antigravity. Use the full output of `wf models <tier>` for a new recommendation. When reusing a saved hint, pass it to `wf models <tier> --hint "<saved hint>"`. Copy the resolved line into new bookmarks and `Next chat:` blocks. Keep the source plan and its `/plan` setting when resuming an existing task.
 - Use `light` for bounded work with a known check, such as mechanical maintenance, handoff summaries, and focused searches. Use `standard` for normal implementation, scoped fixes, settled specs, cycle planning, routine review, retrospectives, and verification that coordinates multiple processes or preserves state across restarts. Rate the whole task, including verification. Use `deep` for design grilling, ambiguous cross-service debugging, changes to transaction or permission boundaries, and broad audits. Set `/plan: Yes` when the user should review an approach before edits begin.
-- If the sandbox blocks an authorized Git write, identify the exact failed command and confirm the restriction. Use the harness's approval path for that command when available. Continue in-scope inspection and verification that can run safely without the Git write. If approval is denied or unavailable, report which steps remain blocked and what you verified.
 - If a task pauses (usage limit, big context, harness switch), checkpoint state in `.plans/` so the next session can resume from disk without chat history.
-- Background jobs and subagents: wait for completion notifications rather than polling; never wake an idle agent just to ask for status. At most 2 helper agents at once; use cheaper/faster models for read-only search.
-- Suggest `/compact` or a fresh chat only when context is genuinely large at a natural break; never right after a compact or a small task, and do not repeat if ignored.
