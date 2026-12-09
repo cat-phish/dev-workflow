@@ -75,6 +75,18 @@ Claude Code, Codex, and Antigravity.
 - **Deep** fits design grilling, cross-service bugs with an unclear cause,
   changes to transaction or permission boundaries, and broad audits.
 
+Rough starting points for each workflow step. Raise the tier when the task is
+riskier than usual.
+
+| Tier     | Workflow steps                                                     | Claude Code         | Codex                | Antigravity               |
+| -------- | ------------------------------------------------------------------ | ------------------- | -------------------- | ------------------------- |
+| Light    | `handoff`, `release-promote`, mechanical PRs                       | Haiku 5.5 (Low)     | GPT-6 Luna (High)    | Gemini 4 Hydrogen (Low)   |
+| Standard | `spec-author`, `cycle-plan`, `pr-implement`, `quick-fix`, `retro`  | Sonnet 5.5 (Medium) | GPT-6.2 Sol (Medium) | Gemini 4 Neon (Medium)    |
+| Deep     | `grill`, `slop-audit`, `security-audit`, risky or unclear PRs      | Opus 5.5 (High)     | GPT-6.2 Astra (High) | Gemini 4 Carbon (High)    |
+
+For `slop-audit`, prefer a model from a different family than the one that wrote
+the code.
+
 Use Plan mode when you want to review the approach before edits begin.
 `wf next` shows the saved model hint and Plan mode recommendation when available.
 See the [workflow model guide](docs/README.md) for details.
