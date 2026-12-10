@@ -1,5 +1,9 @@
 # Workflow changes
 
+- New `morning-plan` skill turns the latest daily brief into
+  `~/code/.plans/morning.md`: one step per fix, each with a skill, model tier,
+  and paste-ready prompt. `next` offers its first unticked step when run from
+  `~/code`.
 - `loc_ratchet.py` now counts `.mjs` and `.cjs` files.
 - `slop-audit` writes deferred items as `- B-NNN [debt] (date, from slop-audit)`
   lines that pass `spec.py lint`, instead of `- [ ]` checkboxes.

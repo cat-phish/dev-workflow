@@ -68,3 +68,14 @@ at `~/code/briefs/docs/open-findings.md` (capped at ~20 items / ~80 lines).
 Each nightly brief updates it for changed repos only—removing fixed items,
 leaving untouched repos alone, and flagging items older than 14 days so they
 can be promoted to a repo's `BACKLOG.md` or dropped.
+
+## Morning plan
+
+After the daily brief runs, open a chat in `~/code` and say `Use the
+morning-plan skill`. It writes `~/code/.plans/morning.md` with one numbered step
+per fix. Run each step in its own chat by pasting its prompt, or say `Use the
+next skill` from `~/code` to pick the first unticked step. Yesterday's plan is
+moved to `~/code/.plans/archive/`.
+
+Findings you want kept as they are go under `## Accepted behavior (do not
+re-raise)` in `~/code/briefs/docs/open-findings.md`.
