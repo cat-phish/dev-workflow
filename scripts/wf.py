@@ -42,32 +42,19 @@ BRIEFS_STATE = BRIEFS_ROOT / ".state.json"
 BRIEF_MARKER = HOME / ".config" / "wf-brief-enabled"
 
 DEFAULT_BRIEF_IGNORE = ["briefs", "dev-workflow"]
-BRIEF_CLAUDE_ALLOWED_TOOLS = ",".join(
-    [
-        "Read",
-        "Grep",
-        "Glob",
-        "WebSearch",
-        "Write",
-        "Bash(wf brief *)",
-        "Bash(git -C * diff)",
-        "Bash(git -C * diff *)",
-        "Bash(git -C * show)",
-        "Bash(git -C * show *)",
-        "Bash(git -C * log)",
-        "Bash(git -C * log *)",
-        "Bash(git -C * status)",
-        "Bash(git -C * status *)",
-        "Bash(git diff)",
-        "Bash(git diff *)",
-        "Bash(git show)",
-        "Bash(git show *)",
-        "Bash(git log)",
-        "Bash(git log *)",
-        "Bash(git status)",
-        "Bash(git status *)",
-    ]
-)
+BRIEF_GIT_SUBCOMMANDS = ("diff", "show", "log", "status")
+
+
+def brief_claude_allowed_tools(changed: list[dict]) -> str:
+    """Allow-list for the headless brief: writes only under briefs/docs, read-only git."""
+    docs = f"/{BRIEFS_ROOT / 'docs'}/**"  # leading // = absolute path in permission rules
+    rules = ["Read", "Grep", "Glob", "WebSearch", f"Write({docs})", f"Edit({docs})", "Bash(wf brief *)"]
+    # Pin each repo path: a * before the subcommand would also match `-c` / `--exec-path`.
+    prefixes = ["git"] + [f"git -C {path}" for r in changed for path in (r["name"], CODE_ROOT / r["name"])]
+    for prefix in prefixes:
+        for sub in BRIEF_GIT_SUBCOMMANDS:
+            rules += [f"Bash({prefix} {sub})", f"Bash({prefix} {sub} *)"]
+    return ",".join(rules)
 MODEL_HINTS = {
     "light": "Claude Code: Haiku 5.5 (Low), Codex: GPT-6 Luna (High), Antigravity: Gemini 4 Hydrogen (Low)",
     "standard": "Claude Code: Sonnet 5.5 (Medium), Codex: GPT-6.2 Sol (Medium), Antigravity: Gemini 4 Neon (Medium)",
@@ -1329,7 +1316,8 @@ def cmd_brief(args: argparse.Namespace) -> int:
             prompt = (
                 "Follow the daily-brief skill strictly. Run `wf brief --context`, "
                 "inspect only the changed repos within the 12-file / 2-search cap "
-                "(use read-only `git -C <repo> diff` / `git -C <repo> show` to inspect actual diffs), "
+                "(use read-only `git -C <repo-name> diff` / `git -C <repo-name> show` from ~/code, "
+                "for example `git -C rifferr show HEAD`, to inspect actual diffs), "
                 f"write a plain-language brief (under 180 lines, junior-dev readable) to {target}, "
                 f"update the bounded open-findings inbox at {open_findings}, "
                 "and finish by running `wf brief --mark-done`. Never edit project code."
@@ -1346,7 +1334,7 @@ def cmd_brief(args: argparse.Namespace) -> int:
                     "--model",
                     model,
                     "--allowedTools",
-                    BRIEF_CLAUDE_ALLOWED_TOOLS,
+                    brief_claude_allowed_tools(changed),
                 ]
             elif args.harness == "codex":
                 cmd = ["codex", "exec", "--cd", str(CODE_ROOT)]
@@ -1873,7 +1861,7 @@ def main() -> int:
     p_brief.add_argument("--run", action="store_true", help="Run bounded brief via Claude or Codex")
     p_brief.add_argument("--dry-run", action="store_true", help="Check idle guard and print command without invoking harness")
     p_brief.add_argument("--harness", choices=("claude", "codex"), default=os.environ.get("WF_BRIEF_HARNESS", "claude"))
-    p_brief.add_argument("--max-turns", type=int, default=int(os.environ.get("WF_BRIEF_MAX_TURNS", "15")))
+    p_brief.add_argument("--max-turns", type=int, default=int(os.environ.get("WF_BRIEF_MAX_TURNS", "25")))
     p_brief.add_argument("--model", default=os.environ.get("WF_BRIEF_MODEL") or None,
                          help="Model override (defaults to WF_BRIEF_MODEL, then Sonnet for Claude or the Codex configuration)")
     p_brief.add_argument("--min-idle-minutes", type=int, default=int(os.environ.get("WF_BRIEF_IDLE_MINUTES", "0")),

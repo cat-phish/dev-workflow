@@ -9,7 +9,7 @@ WorkingDirectory=%h/code
 Environment=PATH=%h/.local/bin:%h/.nix-profile/bin:/run/current-system/sw/bin:/usr/local/bin:/usr/bin:/bin
 Environment=WF_BRIEF_IDLE_MINUTES=45
 Environment=WF_BRIEF_HARNESS=claude
-Environment=WF_BRIEF_MAX_TURNS=15
+Environment=WF_BRIEF_MAX_TURNS=25
 Environment=WF_BRIEF_TIMEOUT_MINUTES=10
 EnvironmentFile=-%h/.config/wf-daily-brief.env
 ExecStart=%h/.local/bin/wf brief --run

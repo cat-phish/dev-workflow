@@ -56,8 +56,11 @@ systemctl --user daemon-reload
 ```
 
 The refreshed service drops the old service-wide Sonnet override, which could
-otherwise be passed to Codex, and raises `WF_BRIEF_MAX_TURNS` to `15` to give
+otherwise be passed to Codex, and raises `WF_BRIEF_MAX_TURNS` to `25` to give
 headroom for reading diffs and updating `~/code/briefs/docs/open-findings.md`.
+The headless Claude run may only write or edit files under `~/code/briefs/docs/`,
+and its `git -C` rules name each changed repo (for example
+`git -C rifferr diff *`) instead of matching any text before the subcommand.
 Keep deliberate model overrides in `~/.config/wf-daily-brief.env` and choose a
 model supported by the configured harness.
 

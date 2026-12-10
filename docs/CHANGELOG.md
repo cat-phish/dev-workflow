@@ -1,5 +1,10 @@
 # Workflow changes
 
+- `wf brief --run` now allows 25 turns instead of 15, and it can edit an
+  existing brief. Writes and edits are limited to `~/code/briefs/docs/`. The
+  `git -C` allow rules now name each changed repo, so extra git options such as
+  `-c` cannot slip in before the subcommand. Refresh the installed service file
+  to pick up the new turn limit.
 - New `morning-plan` skill turns the latest daily brief into
   `~/code/.plans/morning.md`: one step per fix, each with a skill, model tier,
   and paste-ready prompt. `next` offers its first unticked step when run from

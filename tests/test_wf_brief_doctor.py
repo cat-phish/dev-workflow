@@ -209,18 +209,26 @@ class TestBriefModel(unittest.TestCase):
                 self.assertEqual(wf.main(), 1)
                 command = run.call_args.args[0]
                 allowed = command[command.index("--allowedTools") + 1].split(",")
+                docs = f"/{wf.BRIEFS_ROOT / 'docs'}/**"
                 for expected in (
                     "Bash(wf brief *)",
-                    "Bash(git -C * diff)",
-                    "Bash(git -C * diff *)",
-                    "Bash(git -C * show *)",
-                    "Bash(git -C * log *)",
-                    "Bash(git -C * status *)",
+                    "Bash(git -C demo diff)",
+                    "Bash(git -C demo diff *)",
+                    "Bash(git -C demo show *)",
+                    "Bash(git -C demo log *)",
+                    "Bash(git -C demo status *)",
+                    f"Bash(git -C {root / 'demo'} diff *)",
+                    f"Edit({docs})",
+                    f"Write({docs})",
                 ):
                     self.assertIn(expected, allowed)
+                # A * before the subcommand would let `-c` / `--exec-path` through.
+                self.assertFalse(any(entry.startswith("Bash(git -C *") for entry in allowed))
+                self.assertNotIn("Edit", allowed)
+                self.assertNotIn("Write", allowed)
                 for forbidden in ("commit", "checkout", "push", "reset", "add", "clean"):
                     self.assertFalse(any(forbidden in entry for entry in allowed))
-                self.assertEqual(command[command.index("--max-turns") + 1], "15")
+                self.assertEqual(command[command.index("--max-turns") + 1], "25")
                 self.assertIn("open-findings.md", command[command.index("-p") + 1])
 
 
