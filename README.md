@@ -51,8 +51,14 @@ documentation and quality checks.
    - **`retro`:** Turn recurring agent friction or mistakes into automated
      checks first, skill updates second, and rules last.
    - **`release-promote`:** Run local manual smoke tests, update
-     `docs/testing-checklist.md`, and promote `dev -> testing -> main` (or
-     `dev -> main` for repos without a `testing` branch).
+     `docs/testing-checklist.md`, and promote `dev -> testing`. This closes the
+     cycle. Repos without a `testing` branch promote `dev -> main` instead.
+
+   **Releasing to `main` (whenever you choose):** Test on `testing` for as long
+   as you like, across several cycles, and tick items in
+   `docs/testing-checklist.md` as they pass. When you want a release, ask
+   `release-promote` to promote `testing -> main`. It releases everything before
+   the oldest unticked item.
 5. **End-of-Day Brief & Morning Triage:**
    - **`daily-brief` (or `wf brief --run`):** Runs from `~/code`, inspects only
      projects modified since the last run, and writes a plain-language report to

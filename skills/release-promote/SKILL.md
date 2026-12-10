@@ -1,13 +1,23 @@
 ---
 name: release-promote
 description: >-
-  Manage end-of-cycle local manual smoke tests, dev-to-testing QA checklist
-  updates, and safe releases to main (with or without a testing branch).
+  Close a cycle by promoting dev to testing (local smoke test and QA
+  checklist), or, only when the user asks, release to main (with or without a
+  testing branch).
 ---
 
 # Release Promote
 
 Manages release promotion safely without cherry-picking features out of order.
+
+## When a Cycle Ends
+
+With a testing branch, **Mode 1 closes the cycle**. Testing on that branch is
+long-term and spans many cycles: unticked checklist items never block closing a
+cycle or starting the next one.
+
+**Mode 2 runs only when the user asks to release to `main`.** Never suggest it,
+save it in `.plans/next.md`, or print it as a `Next chat:` step.
 
 ## Resolve the Repo's Manual Test Target
 
@@ -44,9 +54,10 @@ choosing a branch range or preparing a release prompt.
 6. Commit checklist/changelog on `dev`, clear `.plans/next.md` (and any stale
    `.plans/handoff.md`) if present, then show the user the exact push
    command (`git push origin dev && git push origin dev:testing`) or run it if
-   asked.
+   asked. The cycle is now closed: do not add a follow-up step for testing or
+   for releasing to `main`.
 
-## Mode 2 — Promote `testing` to `main`
+## Mode 2 — Promote `testing` to `main` (only when asked)
 1. **Find safe merge point:** Read `docs/testing-checklist.md` (excluding any
    "already on `main`" section). Locate the **oldest unticked `- [ ]` item**.
    - The merge point is the commit immediately before that item's first commit.

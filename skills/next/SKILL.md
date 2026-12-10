@@ -42,7 +42,9 @@ step without copy-pasting prompts or digging through old chat history.
         human review and approval.
       - Clean `dev` ahead of the release base -> suggest `release-promote`.
         Resolve the base using the test target rules in that skill before
-        choosing the branch to compare.
+        choosing the branch to compare. With a testing branch, compare `dev`
+        to `testing` only. `testing` being ahead of `main`, or unticked
+        checklist items, is not pending work: never suggest releasing to `main`.
       - Nothing pending -> say the repo looks caught up and list the top 3–5
         items from `BACKLOG.md` (or `.workflow.toml`'s `specs.backlog`) if
         present.
