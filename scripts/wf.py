@@ -48,7 +48,8 @@ BRIEF_GIT_SUBCOMMANDS = ("diff", "show", "log", "status")
 def brief_claude_allowed_tools(changed: list[dict]) -> str:
     """Allow-list for the headless brief: writes only under briefs/docs, read-only git."""
     docs = f"/{BRIEFS_ROOT / 'docs'}/**"  # leading // = absolute path in permission rules
-    rules = ["Read", "Grep", "Glob", "WebSearch", f"Write({docs})", f"Edit({docs})", "Bash(wf brief *)"]
+    # Edit(path) covers Write too; Claude ignores path-scoped Write rules.
+    rules = ["Read", "Grep", "Glob", "WebSearch", f"Edit({docs})", "Bash(wf brief *)"]
     # Pin each repo path: a * before the subcommand would also match `-c` / `--exec-path`.
     prefixes = ["git"] + [f"git -C {path}" for r in changed for path in (r["name"], CODE_ROOT / r["name"])]
     for prefix in prefixes:

@@ -219,13 +219,12 @@ class TestBriefModel(unittest.TestCase):
                     "Bash(git -C demo status *)",
                     f"Bash(git -C {root / 'demo'} diff *)",
                     f"Edit({docs})",
-                    f"Write({docs})",
                 ):
                     self.assertIn(expected, allowed)
                 # A * before the subcommand would let `-c` / `--exec-path` through.
                 self.assertFalse(any(entry.startswith("Bash(git -C *") for entry in allowed))
                 self.assertNotIn("Edit", allowed)
-                self.assertNotIn("Write", allowed)
+                self.assertFalse(any(entry.startswith("Write") for entry in allowed))
                 for forbidden in ("commit", "checkout", "push", "reset", "add", "clean"):
                     self.assertFalse(any(forbidden in entry for entry in allowed))
                 self.assertEqual(command[command.index("--max-turns") + 1], "25")
