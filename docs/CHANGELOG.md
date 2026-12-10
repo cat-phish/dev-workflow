@@ -1,5 +1,13 @@
 # Workflow changes
 
+- `spec.py` reads lettered and annotated behavior IDs (`API-1a`, `API-2 (added
+  ...)`), and `lint` now catches wrong overview links, milestone mismatches, and
+  duplicate behavior IDs or prefixes.
+- New opt-in settings in `.workflow.toml`: `[specs] strict = true` enforces
+  section names and order, requires behaviors once a spec is Approved, and
+  requires ticked tasks once Implemented. `[specs] milestones` limits the allowed
+  milestone values. `[ratchet] generated` lists generated files to skip.
+- `loc_ratchet.py` reads `[ratchet] max_lines` and skips `.claude/`.
 - The backlog now defaults to `BACKLOG.md` in the project root, so it is easy to
   find in agent-docs-viewer. `wf adopt` still keeps an existing `docs/backlog.md`
   if there is no root file.

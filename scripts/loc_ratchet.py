@@ -5,6 +5,10 @@ Checks source files against a line-count cap (default: 600 lines). Files listed
 in an optional allowlist (grandfathered debt) are allowed up to their recorded
 line count and fail if they grow further.
 
+The cap comes from `[ratchet].max_lines` in `.workflow.toml` unless
+`--max-lines` is given. `[ratchet].generated` lists generated files to skip,
+as paths relative to the root.
+
 Usage:
     python3 scripts/loc_ratchet.py [--max-lines 600] [--baseline .loc-baseline.json] [--update]
 """
@@ -13,12 +17,13 @@ from __future__ import annotations
 
 import argparse
 import json
-import sys
+import tomllib
 from pathlib import Path
 
 SOURCE_EXTS = {".py", ".ts", ".tsx", ".js", ".jsx", ".vue"}
 SKIP_DIRS = {
     ".git",
+    ".claude",  # agent worktrees are copies of the repo
     "node_modules",
     "dist",
     "build",
@@ -33,7 +38,7 @@ SKIP_DIRS = {
 }
 
 
-def iter_sources(root: Path) -> list[Path]:
+def iter_sources(root: Path, generated: set[str]) -> list[Path]:
     files: list[Path] = []
     for path in root.rglob("*"):
         if not path.is_file() or path.suffix not in SOURCE_EXTS:
@@ -41,6 +46,8 @@ def iter_sources(root: Path) -> list[Path]:
         if any(part in SKIP_DIRS for part in path.relative_to(root).parts):
             continue
         name = path.name.lower()
+        if path.relative_to(root).as_posix() in generated:
+            continue
         if ".test." in name or ".spec." in name or name.startswith("test_"):
             continue
         if "tests" in path.relative_to(root).parts or "e2e" in path.relative_to(root).parts:
@@ -53,25 +60,40 @@ def line_count(path: Path) -> int:
     return len(path.read_text(encoding="utf-8", errors="replace").splitlines())
 
 
+def ratchet_config(root: Path) -> dict:
+    config = root / ".workflow.toml"
+    if not config.is_file():
+        return {}
+    with config.open("rb") as f:
+        return tomllib.load(f).get("ratchet", {})
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Enforce a line-count ratchet on source files.")
     parser.add_argument("--root", type=Path, default=Path.cwd())
-    parser.add_argument("--max-lines", type=int, default=600)
+    parser.add_argument("--max-lines", type=int, default=None)
     parser.add_argument("--baseline", type=Path, default=None)
-    parser.add_argument("--update", action="store_true", help="Write current over-cap files to baseline.")
+    parser.add_argument(
+        "--update", action="store_true", help="Write current over-cap files to baseline."
+    )
     args = parser.parse_args()
 
     root = args.root.resolve()
     baseline_path = args.baseline or (root / ".loc-baseline.json")
+    config = ratchet_config(root)
+    if args.max_lines is None:
+        args.max_lines = config.get("max_lines", 600)
 
     over: dict[str, int] = {}
-    for p in iter_sources(root):
+    for p in iter_sources(root, set(config.get("generated", []))):
         n = line_count(p)
         if n > args.max_lines:
             over[str(p.relative_to(root))] = n
 
     if args.update:
-        baseline_path.write_text(json.dumps(over, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        baseline_path.write_text(
+            json.dumps(over, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+        )
         print(f"Wrote {len(over)} grandfathered files to {baseline_path}")
         return 0
 
@@ -92,7 +114,11 @@ def main() -> int:
             print(f"  - {e}")
         return 1
 
-    shrinks = [f"{rel} ({baseline[rel]} -> {over.get(rel, f'<={args.max_lines}')})" for rel in baseline if over.get(rel, 0) < baseline[rel]]
+    shrinks = [
+        f"{rel} ({baseline[rel]} -> {over.get(rel, f'<={args.max_lines}')})"
+        for rel in baseline
+        if over.get(rel, 0) < baseline[rel]
+    ]
     print(f"OK: {len(over)} grandfathered file(s), 0 new/grown violations (cap={args.max_lines}).")
     if shrinks:
         print("Shrunk files (you can tighten .loc-baseline.json with --update):")
