@@ -49,7 +49,10 @@ that implemented most of the cycle.
    - Separate **Fix now (Cooldown PR)** vs **Defer to backlog** (`BACKLOG.md`
      or the backlog path in `.workflow.toml`).
    - Ready-to-paste backlog lines for deferred items so they are not lost when
-     `.plans/` is cleaned up.
+     `.plans/` is cleaned up. Use the format `scripts/spec.py lint` accepts
+     under `## Tech debt` (no `- [ ]` checkboxes), numbering from the highest
+     existing `B-NNN` in the backlog:
+     `- B-012 [debt] (YYYY-MM-DD, from slop-audit) Summary with file:line`
 5. **Exit cleanly.** Save `.plans/next.md` and print a fresh-chat `Next chat:`
    prompt with the full output of `wf models standard` and `/plan: No` for
    either follow-up:

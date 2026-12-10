@@ -20,7 +20,7 @@ import json
 import tomllib
 from pathlib import Path
 
-SOURCE_EXTS = {".py", ".ts", ".tsx", ".js", ".jsx", ".vue"}
+SOURCE_EXTS = {".py", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".vue"}
 SKIP_DIRS = {
     ".git",
     ".claude",  # agent worktrees are copies of the repo

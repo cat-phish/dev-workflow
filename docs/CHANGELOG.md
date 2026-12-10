@@ -1,5 +1,8 @@
 # Workflow changes
 
+- `loc_ratchet.py` now counts `.mjs` and `.cjs` files.
+- `slop-audit` writes deferred items as `- B-NNN [debt] (date, from slop-audit)`
+  lines that pass `spec.py lint`, instead of `- [ ]` checkboxes.
 - `spec.py` reads lettered and annotated behavior IDs (`API-1a`, `API-2 (added
   ...)`), and `lint` now catches wrong overview links, milestone mismatches, and
   duplicate behavior IDs or prefixes.
