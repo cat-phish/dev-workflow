@@ -1,5 +1,7 @@
 # Workflow changes
 
+- `morning-plan` now suggests which findings to do today and which to backlog,
+  waits for your overrides, and only plans steps for today's items.
 - `wf brief --run` now allows 25 turns instead of 15, and it can edit an
   existing brief. Writes and edits are limited to `~/code/briefs/docs/`. The
   `git -C` allow rules now name each changed repo, so extra git options such as

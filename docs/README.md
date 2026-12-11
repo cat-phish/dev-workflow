@@ -75,8 +75,10 @@ can be promoted to a repo's `BACKLOG.md` or dropped.
 ## Morning plan
 
 After the daily brief runs, open a chat in `~/code` and say `Use the
-morning-plan skill`. It writes `~/code/.plans/morning.md` with one numbered step
-per fix. Run each step in its own chat by pasting its prompt, or say `Use the
+morning-plan skill`. It sorts the findings into a short Today list and a Backlog
+list. Reply `ok`, or say which numbers to move or drop. Backlog items go to each
+repo's `BACKLOG.md`. It then writes `~/code/.plans/morning.md` with one numbered
+step per Today item. Run each step in its own chat by pasting its prompt, or say `Use the
 next skill` from `~/code` to pick the first unticked step. Yesterday's plan is
 moved to `~/code/.plans/archive/`.
 

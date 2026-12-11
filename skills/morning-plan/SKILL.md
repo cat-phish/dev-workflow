@@ -12,16 +12,20 @@ description: >-
 Run this from `~/code` in the morning, after reading the daily brief. It plans
 the day's small fixes across repos. It does not fix anything itself.
 
+Keep the morning short: most findings belong in a backlog. Sort every finding
+yourself, suggest the split, and let the user override it in one reply.
+
 `~/code/.plans/morning.md` is the cross-repo counterpart of a repo's
 `.plans/next.md`. A repo's own cycle work stays in that repo's `.plans/`.
 
 ## Guardrails
 
-- Only write `~/code/.plans/morning.md`, `~/code/.plans/archive/`, and
-  `~/code/briefs/docs/open-findings.md`. Do not edit project repos.
+- Only write `~/code/.plans/morning.md`, `~/code/.plans/archive/`,
+  `~/code/briefs/docs/open-findings.md`, and a project repo's `BACKLOG.md`.
+  Do not edit anything else in project repos.
 - Read only the brief, `open-findings.md`, and the old `morning.md`. Read a
   repo file only when a step's prompt would be wrong without it.
-- Do not start a cycle or pull backlog items into the plan. Steps come from the
+- Do not start a cycle or pull existing backlog items into the plan. Steps come from the
   brief, `open-findings.md`, and unfinished steps of the previous plan.
 
 ## Steps
@@ -35,19 +39,42 @@ the day's small fixes across repos. It does not fix anything itself.
    an earlier day, move it to `~/code/.plans/archive/morning-YYYY-MM-DD.md`
    (its date). Carry its unticked steps into the new plan unless the brief
    says they are fixed.
-3. **Ask about removals.** If the user says a finding is intended behavior,
-   delete it from `open-findings.md`, add it under `## Accepted behavior (do
-   not re-raise)`, and leave it out of the plan.
-4. **Write `~/code/.plans/morning.md`** in the format below.
+3. **Suggest the split, then wait.** Put each finding and carried step in one
+   of two lists:
+   - **Today:** only what cannot wait: broken tooling that blocks work, release
+     blockers, security holes, and bugs that lose data or break daily use.
+     Usually 0–3 items. An empty list is fine.
+   - **Backlog:** everything else, including cleanups, test gaps, polish,
+     unlikely edge cases, and design questions.
+
+   Reply with both lists, numbered continuously, one plain line per item with a
+   short reason. Do not ask the open questions behind backlog items. End with:
+   "Reply `ok`, or say which numbers to move or drop." Write nothing from the
+   split until the user answers.
+4. **Apply the answer.**
+   - Backlog items: add one line each to that repo's `BACKLOG.md` (or the
+     backlog path in its `.workflow.toml`; create it if missing), under
+     `## Issues`, `## Tech debt`, `## Ideas`, or `## Questions`. Use the format
+     `scripts/spec.py lint` accepts, numbering from the highest existing
+     `B-NNN`: `- B-012 [bug] (YYYY-MM-DD, from morning-plan) Summary with
+     file:line` (tags: `bug`, `debt`, `idea`, `question`). Commit only that
+     file. Then delete the item from `open-findings.md`.
+   - Items the user says are intended behavior: delete them from
+     `open-findings.md` and add them under `## Accepted behavior (do not
+     re-raise)`.
+   - Other dropped items: delete them from `open-findings.md`.
+5. **Write `~/code/.plans/morning.md`** in the format below, with steps for
+   Today items only.
    - One step per chat-sized task. Order: broken tooling first, then release
-     blockers, then bugs, then small cleanups, then decisions that need `grill`.
+     blockers, then bugs.
    - Tier each step with the `cycle-plan` model guide and run `wf models
      <tier>` once per tier used. Put the tier lines in `## Models`.
    - Every prompt names the repo, ends with `— stop when done, do not start a
      new cycle or touch unrelated backlog items.`, and tells the agent to tick
      the step in `~/code/.plans/morning.md` when it is done.
-5. **Reply** with the step table, the open decisions, and a `Next chat:` line
-   for step 1. Do not write any repo's `.plans/next.md`.
+6. **Reply** with the step table, any decisions that block a Today step, and a
+   `Next chat:` line for step 1. If there are no Today items, say so and skip
+   the `Next chat:` line. Do not write any repo's `.plans/next.md`.
 
 ## `~/code/.plans/morning.md` Format
 
