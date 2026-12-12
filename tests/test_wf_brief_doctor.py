@@ -81,6 +81,32 @@ class TestBriefGates(unittest.TestCase):
                 names = [r["name"] for r in wf.discover_changed_repos({})]
             self.assertEqual(names, ["opted-in"])
 
+    def test_skips_triage_commits_but_keeps_other_changes(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            cases = [
+                ("old-triage", "docs: add backlog items from morning plan", "BACKLOG.md", False),
+                ("new-triage", "docs: add backlog items from brief plan", "BACKLOG.md", False),
+                ("manual", "docs: review overdue backlog", "BACKLOG.md", False),
+                ("mixed", "docs: add backlog items from brief plan", "BACKLOG.md", True),
+                ("custom-triage", "docs: add backlog items from brief plan", "tasks.md", False),
+            ]
+            state = {"repos": {}}
+            for name, subject, backlog, changes_code in cases:
+                repo = init_temp_repo(root, name)
+                if backlog != "BACKLOG.md":
+                    (repo / ".workflow.toml").write_text(f'[specs]\nbacklog = "{backlog}"\n', encoding="utf-8")
+                    subprocess.run(["git", "-C", str(repo), "commit", "-am", "configure backlog"], check=True, capture_output=True)
+                state["repos"][name] = {"last_sha": wf.run_git(repo, "rev-parse", "HEAD")[1]}
+                (repo / backlog).write_text("- Follow-up\n", encoding="utf-8")
+                if changes_code:
+                    (repo / "app.txt").write_text("changed\n", encoding="utf-8")
+                subprocess.run(["git", "-C", str(repo), "add", "."], check=True, capture_output=True)
+                subprocess.run(["git", "-C", str(repo), "commit", "-m", subject], check=True, capture_output=True)
+
+            with mock.patch.object(wf, "CODE_ROOT", root):
+                self.assertEqual([r["name"] for r in wf.discover_changed_repos(state)], ["manual", "mixed"])
+
 
 class TestBriefDoctorHook(unittest.TestCase):
     def test_context_omits_doctor_section_when_global_doctor_is_clean(self) -> None:

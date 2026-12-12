@@ -24,7 +24,7 @@ step without copy-pasting prompts or digging through old chat history.
      ordered by most recent activity and ask which project to continue (or
      confirm if only one repo has active state).
    - From `~/code`, also read `~/code/.plans/morning.md` if it is from today.
-     Offer its first unticked step (written by the `morning-plan` skill) next
+     Offer its first unticked step (written by the `brief-plan` skill) next
      to the active repos. Use that step's prompt, tier, and `/plan` setting.
 2. **Resolve what is next (read-only).** Run `wf next` if available, plus
    `git branch --show-current`, `git status --short`, and

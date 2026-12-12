@@ -970,6 +970,19 @@ def parse_iso_utc(value: str | None) -> dt.datetime:
     return dt.datetime.fromisoformat(value.replace("Z", "+00:00"))
 
 
+def brief_plan_backlog_only(repo: Path, revision: str, commits: list[str]) -> bool:
+    subjects = {"docs: add backlog items from brief plan", "docs: add backlog items from morning plan"}
+    if not commits or len(commits) >= 20 or any(line.partition(" ")[2] not in subjects for line in commits):
+        return False
+    try:
+        config = tomllib.loads((repo / ".workflow.toml").read_text(encoding="utf-8"))
+        backlog = config.get("specs", {}).get("backlog", "BACKLOG.md")
+    except (OSError, ValueError, AttributeError):
+        return False
+    rc, paths = run_git(repo, "log", "--format=", "--name-only", "--no-renames", "--diff-merges=separate", revision)
+    return rc == 0 and isinstance(backlog, str) and set(paths.splitlines()) - {""} == {backlog}
+
+
 def discover_changed_repos(state: dict) -> list[dict]:
     ignore = set(state.get("ignore", DEFAULT_BRIEF_IGNORE))
     since_dt = parse_iso_utc(state.get("last_run"))
@@ -995,21 +1008,27 @@ def discover_changed_repos(state: dict) -> list[dict]:
         prev_sha = saved_repos.get(entry.name, {}).get("last_sha")
         commits: list[str] = []
         diff_stat = ""
+        revision = f"--since={since_iso}"
 
         if prev_sha and prev_sha != head_sha:
             rc_anc, _ = run_git(entry, "merge-base", "--is-ancestor", prev_sha, head_sha)
             if rc_anc == 0:
-                _, log_out = run_git(entry, "log", "--oneline", "-n", "20", f"{prev_sha}..{head_sha}")
+                revision = f"{prev_sha}..{head_sha}"
+                _, log_out = run_git(entry, "log", "--oneline", "-n", "20", revision)
                 commits = [line for line in log_out.splitlines() if line]
                 _, diff_stat = run_git(entry, "diff", "--stat", f"{prev_sha}..{head_sha}")
             else:
-                _, log_out = run_git(entry, "log", "--oneline", "-n", "20", f"--since={since_iso}")
+                _, log_out = run_git(entry, "log", "--oneline", "-n", "20", revision)
                 commits = [line for line in log_out.splitlines() if line]
         elif not prev_sha:
-            _, log_out = run_git(entry, "log", "--oneline", "-n", "20", f"--since={since_iso}")
+            _, log_out = run_git(entry, "log", "--oneline", "-n", "20", revision)
             commits = [line for line in log_out.splitlines() if line]
             if commits:
                 _, diff_stat = run_git(entry, "log", "--stat", "--format=%h %s", "-n", "5", f"--since={since_iso}")
+
+        if brief_plan_backlog_only(entry, revision, commits):
+            commits = []
+            diff_stat = ""
 
         # Dirty working-tree files modified after since_ts (or any staged/unstaged changes)
         _, status_out = run_git(entry, "status", "--porcelain")
@@ -1214,7 +1233,7 @@ def init_briefs_dir() -> None:
         open_findings.write_text(
             "# Open Debrief Findings\n\n"
             "Short-lived triage inbox for unaddressed findings from nightly briefs (cap: ~20 items, ~80 lines).\n"
-            "Delete a line or move it to a repo's `BACKLOG.md` once triaged.\n",
+            "Remove findings once they move to the cross-repo plan or a repo backlog, or are closed.\n",
             encoding="utf-8",
         )
     if not BRIEFS_STATE.exists():
@@ -1321,6 +1340,7 @@ def cmd_brief(args: argparse.Namespace) -> int:
                 "for example `git -C rifferr show HEAD`, to inspect actual diffs), "
                 f"write a plain-language brief (under 180 lines, junior-dev readable) to {target}, "
                 f"update the bounded open-findings inbox at {open_findings}, "
+                "use that inbox as the only carry-over and skip older brief files and plan prompts, "
                 "and finish by running `wf brief --mark-done`. Never edit project code."
             )
             model = args.model

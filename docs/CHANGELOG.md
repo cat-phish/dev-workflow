@@ -1,5 +1,8 @@
 # Workflow changes
 
+- Renamed `morning-plan` to `brief-plan`. Approved Today items move from the
+  inbox into the plan. The scheduled brief skips triage-only backlog commits
+  and leaves task prompts to the planning skill.
 - `morning-plan` now suggests which findings to do today and which to backlog,
   waits for your overrides, and only plans steps for today's items.
 - `wf brief --run` now allows 25 turns instead of 15, and it can edit an

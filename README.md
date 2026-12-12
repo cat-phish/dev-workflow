@@ -59,16 +59,16 @@ documentation and quality checks.
    `docs/testing-checklist.md` as they pass. When you want a release, ask
    `release-promote` to promote `testing -> main`. It releases everything before
    the oldest unticked item.
-5. **End-of-Day Brief & Morning Triage:**
+5. **Daily Brief and Brief Plan**
    - **`daily-brief` (or `wf brief --run`):** Runs from `~/code`, inspects only
      projects modified since the last run, and writes a plain-language report to
-     `~/code/briefs/docs/YYYY/MM-Month/WNN/YYYY-MM-DD.md`. Automatically
-     surfaces global `wf doctor` warnings only when global drift exists (0 extra
-     tokens when clean).
-   - **Morning triage:** Fold active-PR traps into your `pr-implement` prompt,
-     paste the brief's `quick-fix` prompts for small bugs (each stops cleanly
-     without starting a cycle), park open design questions in the backlog, and
-     run `wf next --all` to start your main work.
+     `~/code/briefs/docs/YYYY/MM-Month/WNN/YYYY-MM-DD.md`. It records actionable
+     findings in `~/code/briefs/docs/open-findings.md`. The scheduled run skips
+     model startup when there is no new work to review.
+   - **`brief-plan`:** Say `Use the brief-plan skill` from `~/code`. It proposes
+     what to handle today and what to backlog. After you approve the split, it
+     writes the Today steps and their prompts to `~/code/.plans/morning.md`.
+     Use `next` from `~/code` to pick up the first unticked step.
 
 ## Model & Reasoning Guide
 
