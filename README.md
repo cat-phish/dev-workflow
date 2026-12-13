@@ -60,15 +60,23 @@ documentation and quality checks.
    `release-promote` to promote `testing -> main`. It releases everything before
    the oldest unticked item.
 5. **Daily Brief and Brief Plan**
-   - **`daily-brief` (or `wf brief --run`):** Runs from `~/code`, inspects only
-     projects modified since the last run, and writes a plain-language report to
-     `~/code/briefs/docs/YYYY/MM-Month/WNN/YYYY-MM-DD.md`. It records actionable
-     findings in `~/code/briefs/docs/open-findings.md`. The scheduled run skips
-     model startup when there is no new work to review.
-   - **`brief-plan`:** Say `Use the brief-plan skill` from `~/code`. It proposes
-     what to handle today and what to backlog. After you approve the split, it
-     writes the Today steps and their prompts to `~/code/.plans/morning.md`.
-     Use `next` from `~/code` to pick up the first unticked step.
+   - **`daily-brief` (or `wf brief --run`):** Runs from `~/code` on machines
+     with `~/.config/wf-brief-enabled`, inspects only workflow repos
+     (`.workflow.toml`) modified since the last run, writes a plain-language
+     report to `~/code/briefs/docs/YYYY/MM-Month/WNN/YYYY-MM-DD.md`, and updates
+     the triage inbox at `~/code/briefs/docs/open-findings.md` (leaving task
+     prompts to `brief-plan`). The scheduled run skips model startup (0 tokens)
+     when there is no new work, when the only new commits are `brief-plan`
+     backlog-triage commits, while you are actively coding, or after 3 days of
+     repo inactivity (`--max-idle-days 3`).
+   - **`brief-plan`:** Say `Use the brief-plan skill` from `~/code`. It sorts
+     inbox findings and unfinished plan steps into **Today** and **Backlog**
+     lists and waits for your approval or overrides. Approved backlog items are
+     committed to each repo's `BACKLOG.md`, Today steps and their prompts are
+     written to `~/code/.plans/morning.md` (archiving an earlier day's plan to
+     `~/code/.plans/archive/`), and triaged items leave `open-findings.md`
+     (with intentional behavior recorded under `## Accepted behavior (do not
+     re-raise)`). Use `next` from `~/code` to pick up the first unticked step.
 
 ## Model & Reasoning Guide
 
@@ -118,9 +126,10 @@ out, delete its `.workflow.toml`.
 
 ```text
 dev-workflow/
+├── deploy/                # systemd user service and timer for nightly briefs
 ├── global/RULES.md        # Shared rules synced to Claude, Codex, and Antigravity
 ├── hooks/                 # Claude Code hooks (context-size reminder)
-├── skills/                # 12 portable SKILL.md workflows (shared across all 3 harnesses)
+├── skills/                # 13 portable SKILL.md workflows (shared across all 3 harnesses)
 ├── scripts/
 │   ├── wf.py              # CLI: sync-global, init, adopt, doctor, update, models, next, brief
 │   ├── spec.py            # Configurable spec and backlog linter/reader
@@ -157,10 +166,11 @@ wf models
 wf next
 wf next --all
 
-# Run the end-of-day cross-repo brief (skips if nothing changed since last run)
+# Enable and run the end-of-day cross-repo brief (skips if nothing changed)
+mkdir -p ~/.config && touch ~/.config/wf-brief-enabled
 wf brief --context
-wf brief --run --dry-run --min-idle-minutes 45
-wf brief --run --harness claude --max-turns 12 --model sonnet
+wf brief --run --dry-run --min-idle-minutes 45 --max-idle-days 3
+wf brief --run --harness claude --max-turns 25 --model sonnet
 ```
 
 ## Harness Defaults & Guardrails
@@ -208,18 +218,39 @@ still point to the latest cached plugin versions.
 
 ## Scheduled Nightly Brief (systemd user timer)
 
-`deploy/wf-daily-brief.service` and `deploy/wf-daily-brief.timer` run
-`wf brief --run` at **04:00** with a **45-minute idle guard** and a **05:00**
-fallback:
-- If nothing changed since the last brief, it exits immediately (0 tokens).
-- If you edited code within the last 45 minutes, the 04:00 run defers without
-  updating `.state.json`, and the 05:00 run picks it up once you stop coding.
-- If 04:00 succeeds, 05:00 sees no new changes and exits immediately (0 tokens).
+`wf brief` runs only on machines where `~/.config/wf-brief-enabled` exists and
+reads only repos under `~/code` that have a `.workflow.toml` file.
 
-To enable it:
+`deploy/wf-daily-brief.service` and `deploy/wf-daily-brief.timer` run
+`wf brief --run` at **04:00** with a **05:00** fallback, a **45-minute
+active-coding guard** (`WF_BRIEF_IDLE_MINUTES=45`), a **3-day inactivity cap**
+(`WF_BRIEF_MAX_IDLE_DAYS=3`), and a **25-turn limit** (`WF_BRIEF_MAX_TURNS=25`):
+- **No changes or triage-only commits:** If nothing changed since the last
+  brief—or the only new commits in a repo are `brief-plan` backlog-triage
+  commits (`docs: add backlog items from brief plan`) with no dirty files or
+  `.plans/` edits—it exits immediately (0 tokens).
+- **Active-coding guard (`--min-idle-minutes 45`):** If any changed repo has a
+  commit, dirty file, or `.plans/` edit within the last 45 minutes, the 04:00
+  run defers without updating `~/code/briefs/.state.json`, and the 05:00 run
+  picks it up once you stop coding. If 04:00 succeeds, 05:00 sees no new
+  changes and exits immediately (0 tokens).
+- **Max-idle cap (`--max-idle-days 3`):** If every changed repo's latest
+  commit, dirty file, and `.plans/` edit is older than 3 days, the scheduled
+  run skips model startup (0 tokens) and leaves `~/code/briefs/.state.json`
+  untouched so pending changes stay queued until you edit or commit in a repo
+  again. Manual `wf brief --run` calls default `--max-idle-days` to `0`
+  (disabled) unless `WF_BRIEF_MAX_IDLE_DAYS` is set in your shell.
+- **Headless permissions:** Headless Claude runs may only write or edit files
+  under `~/code/briefs/docs/` (the dated report and `open-findings.md`), and
+  their read-only `git -C` allow rules (`diff`, `show`, `log`, `status`) name
+  each changed repo explicitly so extra git flags like `-c` cannot slip in
+  before the subcommand.
+
+To enable it on the machine that should produce briefs:
 
 ```bash
-mkdir -p ~/.config/systemd/user
+mkdir -p ~/.config ~/.config/systemd/user
+touch ~/.config/wf-brief-enabled
 cp ~/code/dev-workflow/deploy/wf-daily-brief.{service,timer} ~/.config/systemd/user/
 systemctl --user daemon-reload
 systemctl --user enable --now wf-daily-brief.timer
@@ -231,10 +262,12 @@ Optional overrides go in `~/.config/wf-daily-brief.env`, for example:
 ```ini
 WF_BRIEF_HARNESS=codex
 WF_BRIEF_IDLE_MINUTES=60
-WF_BRIEF_MAX_TURNS=12
+WF_BRIEF_MAX_IDLE_DAYS=5
+WF_BRIEF_MAX_TURNS=30
 ```
 
 `wf brief --run` uses `--model` first, then `WF_BRIEF_MODEL`. Without an
 override, Claude uses `sonnet` and Codex uses its configured model. If you
-installed an older copy of the service, [refresh it](docs/README.md#daily-brief-model)
-before switching the timer to Codex so it drops the old Sonnet override.
+installed an older copy of the service, [refresh it and reload systemd](docs/README.md#daily-brief-model)
+to pick up `WF_BRIEF_MAX_IDLE_DAYS=3`, `WF_BRIEF_MAX_TURNS=25`, and the removal
+of the old Sonnet override before switching the timer to Codex.
