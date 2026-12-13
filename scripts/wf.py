@@ -93,7 +93,7 @@ def run_git(repo: Path, *args: str) -> tuple[int, str]:
         text=True,
         check=False,
     )
-    return proc.returncode, proc.stdout.strip()
+    return proc.returncode, proc.stdout.strip("\r\n")
 
 
 def ensure_symlink(target: Path, link_path: Path, dry_run: bool) -> str:
@@ -1322,14 +1322,21 @@ def cmd_brief(args: argparse.Namespace) -> int:
                 return 0
 
             min_idle = args.min_idle_minutes
-            if min_idle > 0:
+            max_idle_days = args.max_idle_days
+            if min_idle > 0 or max_idle_days > 0:
                 latest_ts, latest_label = latest_activity_timestamp(changed)
                 idle_sec = time.time() - latest_ts
-                if latest_ts > 0 and idle_sec < min_idle * 60:
+                if min_idle > 0 and latest_ts > 0 and idle_sec < min_idle * 60:
                     mins = max(0, int(idle_sec // 60))
                     log(
                         f"Recent activity in {latest_label} ({mins}m ago < {min_idle}m idle guard). "
                         "Deferring brief (0 tokens spent)."
+                    )
+                    return 0
+                if max_idle_days > 0 and latest_ts > 0 and idle_sec > max_idle_days * 86400:
+                    log(
+                        f"No recent activity (latest: {latest_label}, {idle_sec / 86400:.1f}d ago > {max_idle_days}d max-idle guard). "
+                        "Skipping brief (0 tokens spent)."
                     )
                     return 0
 
@@ -1887,6 +1894,8 @@ def main() -> int:
                          help="Model override (defaults to WF_BRIEF_MODEL, then Sonnet for Claude or the Codex configuration)")
     p_brief.add_argument("--min-idle-minutes", type=int, default=int(os.environ.get("WF_BRIEF_IDLE_MINUTES", "0")),
                          help="Defer if any changed repo was modified within the last N minutes")
+    p_brief.add_argument("--max-idle-days", type=int, default=int(os.environ.get("WF_BRIEF_MAX_IDLE_DAYS", "0")),
+                         help="Skip if no changed repo was modified within the last N days")
     p_brief.add_argument("--timeout-minutes", type=int, default=int(os.environ.get("WF_BRIEF_TIMEOUT_MINUTES", "10")),
                          help="Hard timeout for the headless harness run")
     p_brief.set_defaults(func=cmd_brief)

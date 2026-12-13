@@ -56,8 +56,14 @@ systemctl --user daemon-reload
 ```
 
 The refreshed service drops the old service-wide Sonnet override, which could
-otherwise be passed to Codex, and raises `WF_BRIEF_MAX_TURNS` to `25` to give
-headroom for reading diffs and updating `~/code/briefs/docs/open-findings.md`.
+otherwise be passed to Codex, raises `WF_BRIEF_MAX_TURNS` to `25` to give
+headroom for reading diffs and updating `~/code/briefs/docs/open-findings.md`,
+and sets `WF_BRIEF_MAX_IDLE_DAYS=3` (`--max-idle-days 3`). With that setting,
+the scheduled check still runs every day, but it exits before starting a model
+(0 tokens) whenever no changed repo has been touched in more than 3 days, while
+keeping `~/code/briefs/.state.json` intact so pending work is picked up once you
+edit or commit again. Manual `wf brief --run` calls default `--max-idle-days` to
+`0` unless `WF_BRIEF_MAX_IDLE_DAYS` is set in your shell.
 The headless Claude run may only write or edit files under `~/code/briefs/docs/`,
 and its `git -C` rules name each changed repo (for example
 `git -C rifferr diff *`) instead of matching any text before the subcommand.

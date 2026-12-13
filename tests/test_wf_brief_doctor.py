@@ -43,6 +43,7 @@ def make_brief_args(**overrides: object) -> argparse.Namespace:
         "max_turns": 12,
         "model": "sonnet",
         "min_idle_minutes": 0,
+        "max_idle_days": 0,
         "timeout_minutes": 10,
     }
     base.update(overrides)
@@ -106,6 +107,86 @@ class TestBriefGates(unittest.TestCase):
 
             with mock.patch.object(wf, "CODE_ROOT", root):
                 self.assertEqual([r["name"] for r in wf.discover_changed_repos(state)], ["manual", "mixed"])
+
+    def test_skips_run_after_max_idle_days_without_advancing_state_and_resumes_on_activity(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            repo = init_temp_repo(root, "demo")
+            briefs = root / "briefs"
+            state_path = briefs / ".state.json"
+            target = briefs / "docs" / "2026" / "12-December" / "W50" / "2026-12-12.md"
+            initial_sha = wf.run_git(repo, "rev-parse", "HEAD")[1]
+            briefs.mkdir(parents=True, exist_ok=True)
+            state_path.write_text(
+                '{\n  "last_run": "2026-12-01T12:00:00Z",\n  "repos": {\n    "demo": {"last_branch": "dev", "last_sha": "'
+                + initial_sha
+                + '"}\n  }\n}\n',
+                encoding="utf-8",
+            )
+            before_state = state_path.read_text(encoding="utf-8")
+
+            stale_date = "2026-12-05T12:00:00Z"
+            (repo / "app.txt").write_text("stale unbriefed work\n", encoding="utf-8")
+            subprocess.run(["git", "-C", str(repo), "add", "."], check=True)
+            subprocess.run(
+                ["git", "-C", str(repo), "commit", "-m", "stale work"],
+                check=True,
+                capture_output=True,
+                env={**wf.os.environ, "GIT_AUTHOR_DATE": stale_date, "GIT_COMMITTER_DATE": stale_date},
+            )
+
+            now_ts = 1797120000.0  # 2026-12-13T00:00:00Z (>7 days after stale_date)
+            real_run = subprocess.run
+            harness_calls: list[list[str]] = []
+
+            def spy_run(cmd: list[str], *args: object, **kwargs: object) -> object:
+                if cmd and cmd[0] in ("claude", "codex"):
+                    harness_calls.append(cmd)
+                    return subprocess.CompletedProcess(cmd, 0)
+                return real_run(cmd, *args, **kwargs)
+
+            buf = io.StringIO()
+            with (
+                mock.patch.object(sys, "argv", ["wf", "brief", "--run"]),
+                mock.patch.dict(wf.os.environ, {"WF_BRIEF_MAX_IDLE_DAYS": "3"}),
+                mock.patch.object(wf, "CODE_ROOT", root),
+                mock.patch.object(wf, "BRIEFS_ROOT", briefs),
+                mock.patch.object(wf, "BRIEFS_STATE", state_path),
+                mock.patch.object(wf, "brief_target_path", return_value=target),
+                mock.patch.object(wf.tempfile, "gettempdir", return_value=tmp),
+                mock.patch.object(wf.time, "time", return_value=now_ts),
+                mock.patch.object(wf.subprocess, "run", side_effect=spy_run),
+                redirect_stdout(buf),
+            ):
+                self.assertEqual(wf.main(), 0)
+            self.assertEqual(harness_calls, [])
+            self.assertIn("max-idle guard", buf.getvalue())
+            self.assertIn("0 tokens spent", buf.getvalue())
+            self.assertFalse(target.exists())
+            self.assertEqual(state_path.read_text(encoding="utf-8"), before_state)
+
+            # Touching a file makes activity fresh again; run resumes and includes pending work.
+            (repo / "app.txt").write_text("fresh edit\n", encoding="utf-8")
+            wf.os.utime(repo / "app.txt", (now_ts - 3600, now_ts - 3600))
+            buf_resume = io.StringIO()
+            with (
+                mock.patch.object(sys, "argv", ["wf", "brief", "--run", "--dry-run"]),
+                mock.patch.dict(wf.os.environ, {"WF_BRIEF_MAX_IDLE_DAYS": "3"}),
+                mock.patch.object(wf, "CODE_ROOT", root),
+                mock.patch.object(wf, "BRIEFS_ROOT", briefs),
+                mock.patch.object(wf, "BRIEFS_STATE", state_path),
+                mock.patch.object(wf, "brief_target_path", return_value=target),
+                mock.patch.object(wf.tempfile, "gettempdir", return_value=tmp),
+                mock.patch.object(wf.time, "time", return_value=now_ts),
+                mock.patch.object(wf.subprocess, "run", side_effect=spy_run),
+                redirect_stdout(buf_resume),
+            ):
+                self.assertEqual(wf.main(), 0)
+            self.assertIn("[DRY RUN] Would run", buf_resume.getvalue())
+            self.assertIn("demo", buf_resume.getvalue())
+
+        service = (WORKFLOW_ROOT / "deploy" / "wf-daily-brief.service").read_text(encoding="utf-8")
+        self.assertIn("Environment=WF_BRIEF_MAX_IDLE_DAYS=3", service)
 
 
 class TestBriefDoctorHook(unittest.TestCase):

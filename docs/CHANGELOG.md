@@ -1,5 +1,13 @@
 # Workflow changes
 
+- `wf brief --run` now accepts `--max-idle-days` (`WF_BRIEF_MAX_IDLE_DAYS`,
+  set to `3` in `deploy/wf-daily-brief.service`). When every changed repo's
+  latest commit, dirty file, and `.plans/` edit is older than that cutoff, the
+  scheduled run exits before starting the model (0 tokens) and leaves
+  `briefs/.state.json` untouched until a repo is active again. Also preserved
+  leading spaces from `git status --porcelain` so an unstaged modified file on
+  the first status line is checked by the idle guards. Refresh the installed
+  systemd service file to enable the 3-day cap.
 - Renamed `morning-plan` to `brief-plan`. Approved Today items move from the
   inbox into the plan. The scheduled brief skips triage-only backlog commits
   and leaves task prompts to the planning skill.
