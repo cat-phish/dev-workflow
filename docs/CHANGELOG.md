@@ -1,5 +1,8 @@
 # Workflow changes
 
+- Renamed the `brief-plan` skill back to `morning-plan`. "brief plan" and
+  "morning plan" both still trigger it.
+
 - `wf brief --run` now accepts `--max-idle-days` (`WF_BRIEF_MAX_IDLE_DAYS`,
   set to `3` in `deploy/wf-daily-brief.service`). When every changed repo's
   latest commit, dirty file, and `.plans/` edit is older than that cutoff, the

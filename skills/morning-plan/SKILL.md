@@ -1,13 +1,13 @@
 ---
-name: brief-plan
+name: morning-plan
 description: >-
   Triage the daily brief's open findings into a short cross-repo plan at
   ~/code/.plans/morning.md: one numbered step per fix, each with its skill,
   model tier, and a paste-ready prompt for its own fresh chat. Use when the user
-  says "brief plan", "morning plan", or "make a plan from the brief".
+  says "morning plan", "brief plan", or "make a plan from the brief".
 ---
 
-# Brief Plan
+# Morning Plan
 
 Run this from `~/code` in the morning, after reading the daily brief. It plans
 the day's small fixes across repos. It does not fix anything itself.
@@ -58,7 +58,7 @@ yourself, suggest the split, and let the user override it in one reply.
      backlog path in its `.workflow.toml`; create it if missing), under
      `## Issues`, `## Tech debt`, `## Ideas`, or `## Questions`. Use the format
      `scripts/spec.py lint` accepts, numbering from the highest existing
-     `B-NNN`: `- B-012 [bug] (YYYY-MM-DD, from brief-plan) Summary with
+     `B-NNN`: `- B-012 [bug] (YYYY-MM-DD, from morning-plan) Summary with
      file:line` (tags: `bug`, `debt`, `idea`, `question`). Commit only that
      file with the subject `docs: add backlog items from brief plan`. Then
      delete the item from `open-findings.md`.

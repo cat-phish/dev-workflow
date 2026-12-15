@@ -59,17 +59,17 @@ documentation and quality checks.
    `docs/testing-checklist.md` as they pass. When you want a release, ask
    `release-promote` to promote `testing -> main`. It releases everything before
    the oldest unticked item.
-5. **Daily Brief and Brief Plan**
+5. **Daily Brief and Morning Plan**
    - **`daily-brief` (or `wf brief --run`):** Runs from `~/code` on machines
      with `~/.config/wf-brief-enabled`, inspects only workflow repos
      (`.workflow.toml`) modified since the last run, writes a plain-language
      report to `~/code/briefs/docs/YYYY/MM-Month/WNN/YYYY-MM-DD.md`, and updates
      the triage inbox at `~/code/briefs/docs/open-findings.md` (leaving task
-     prompts to `brief-plan`). The scheduled run skips model startup (0 tokens)
-     when there is no new work, when the only new commits are `brief-plan`
+     prompts to `morning-plan`). The scheduled run skips model startup (0 tokens)
+     when there is no new work, when the only new commits are `morning-plan`
      backlog-triage commits, while you are actively coding, or after 3 days of
      repo inactivity (`--max-idle-days 3`).
-   - **`brief-plan`:** Say `Use the brief-plan skill` from `~/code`. It sorts
+   - **`morning-plan`:** Say `Use the morning-plan skill` from `~/code`. It sorts
      inbox findings and unfinished plan steps into **Today** and **Backlog**
      lists and waits for your approval or overrides. Approved backlog items are
      committed to each repo's `BACKLOG.md`, Today steps and their prompts are
@@ -226,7 +226,7 @@ reads only repos under `~/code` that have a `.workflow.toml` file.
 active-coding guard** (`WF_BRIEF_IDLE_MINUTES=45`), a **3-day inactivity cap**
 (`WF_BRIEF_MAX_IDLE_DAYS=3`), and a **25-turn limit** (`WF_BRIEF_MAX_TURNS=25`):
 - **No changes or triage-only commits:** If nothing changed since the last
-  brief—or the only new commits in a repo are `brief-plan` backlog-triage
+  brief—or the only new commits in a repo are `morning-plan` backlog-triage
   commits (`docs: add backlog items from brief plan`) with no dirty files or
   `.plans/` edits—it exits immediately (0 tokens).
 - **Active-coding guard (`--min-idle-minutes 45`):** If any changed repo has a

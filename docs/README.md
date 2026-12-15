@@ -83,10 +83,10 @@ backlog entries added by brief triage and there is no other recent activity.
 The model uses the inbox for carry-over. Earlier briefs stay available as
 history, and task prompts are written only during triage.
 
-## Brief plan
+## Morning plan
 
 After the daily brief runs, open a chat in `~/code` and say `Use the
-brief-plan skill`. It sorts inbox findings and unfinished steps into Today and Backlog
+morning-plan skill`. It sorts inbox findings and unfinished steps into Today and Backlog
 list. Reply `ok`, or say which numbers to move or drop. Backlog items go to each
 repo's `BACKLOG.md`. It then writes `~/code/.plans/morning.md` with one numbered
 step per Today item. Run each step in its own chat by pasting its prompt, or say `Use the

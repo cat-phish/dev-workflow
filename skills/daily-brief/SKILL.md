@@ -51,7 +51,7 @@ against project repos and strictly bounded to protect subscription usage.
    replace a failure-only report after a successful retry):
    - **Changes and findings** (what moved, new findings, and any inbox items
      confirmed fixed). Briefly link to the inbox if items remain. Keep each
-     finding in one place in the report and leave task prompts to `brief-plan`.
+     finding in one place in the report and leave task prompts to `morning-plan`.
    - **Workflow Hygiene** *(only include if `wf brief --context` reported a
      `Global wf doctor warnings` section; omit completely when clean)* — list
      each warning and its suggested fix (usually `wf sync-global`).
