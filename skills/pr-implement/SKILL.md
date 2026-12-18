@@ -57,6 +57,10 @@ Execute **one scoped task ("PR") only** per chat session so context stays small 
 7. **Sync contracts in the same PR.** Regenerate OpenAPI/schemas/TS clients if
    models changed, update `docs/api/` (and `docs/CHANGELOG.md` / `docs/README.md`
    if user-facing; **never edit root `README.md` or `CHANGELOG.md`**).
+   If the PR renamed or removed a model, field or endpoint, grep the specs,
+   examples and code comments for the old name and fix every hit. If it changed
+   behavior that another spec describes, add a dated amendment note to that
+   spec instead of leaving it to the Cooldown audit.
 8. **Verify & finish.** Run the PR's targeted verify command, linters, and
    `scripts/spec.py lint`. If the PR changes frontend behavior (routing, data
    fetching, caching, or a UI flow), also run the project's end-to-end suite
