@@ -7,8 +7,9 @@
   say which one they picked. `spec.py lint` rejects other values, and
   `spec.py backlog --priority high` filters by it. `morning-plan` suggests a
   priority for each backlog item, and `cycle-plan`, `grill` and `next` look at
-  `[high]` entries first. Run `wf update --force` in each repo to get the new
-  `spec.py`.
+  `[high]` entries first. Each repo's `scripts/spec.py` copy differs, so
+  port the priority change into it by hand; `wf update --force` would replace
+  the whole file and drop local checks such as rifferr's roadmap lint.
 
 - Renamed the `brief-plan` skill back to `morning-plan`. "brief plan" and
   "morning plan" both still trigger it.
