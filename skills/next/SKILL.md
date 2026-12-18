@@ -50,7 +50,7 @@ step without copy-pasting prompts or digging through old chat history.
         checklist items, is not pending work: never suggest releasing to `main`.
       - Nothing pending -> say the repo looks caught up and list the top 3–5
         items from `BACKLOG.md` (or `.workflow.toml`'s `specs.backlog`) if
-        present.
+        present, `[high]` entries first.
 3. **Check freshness and human gates (never trust a stale bookmark blindly).**
    - If `.plans/next.md` references a PR in `.plans/cycle-current.md`, verify
      that PR is not already marked `done`. If it is, advance to the actual next

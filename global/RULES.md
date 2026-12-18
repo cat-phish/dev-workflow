@@ -40,6 +40,7 @@ Apply Part 2 only if the repo root contains `.workflow.toml`. Otherwise ignore a
 ## Docs
 - Keep agent-maintained reference drafts in `docs/README.md` and `docs/CHANGELOG.md` so the user can hand-write public docs from them.
 - Define project-specific terms in `docs/glossary.md`.
+- Backlog entries use `- B-<NNN> [idea|bug|debt|question] [high|medium|low] (YYYY-MM-DD, from <source>) Summary.` The priority tag is optional and counts as `medium` when missing. When you add an entry, suggest a priority: write `[medium]` unless you have a reason for `[high]` (blocks daily use or other work) or `[low]` (polish, unlikely edge cases), and name the priority you picked in your reply so the user can change it.
 
 ## Cycles, Handoffs & Model Hints
 - Never start a new sprint/cycle, create `.plans/cycle-current.md`, or pull unrelated backlog items into a plan unless the user explicitly asks to run `cycle-plan` or start a cycle. Treat daily-brief follow-ups and localized fixes as `quick-fix` scope by default and stop cleanly once the requested fix is verified and committed.

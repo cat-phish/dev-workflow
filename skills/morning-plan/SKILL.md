@@ -50,7 +50,8 @@ yourself, suggest the split, and let the user override it in one reply.
      unlikely edge cases, and design questions.
 
    Reply with both lists, numbered continuously, one plain line per item with a
-   short reason. Do not ask the open questions behind backlog items. End with:
+   short reason. Give each backlog item a suggested priority (`high`, `medium`
+   or `low`; `medium` unless there is a reason). Do not ask the open questions behind backlog items. End with:
    "Reply `ok`, or say which numbers to move or drop." Write nothing from the
    split until the user answers.
 4. **Apply the answer.**
@@ -58,8 +59,9 @@ yourself, suggest the split, and let the user override it in one reply.
      backlog path in its `.workflow.toml`; create it if missing), under
      `## Issues`, `## Tech debt`, `## Ideas`, or `## Questions`. Use the format
      `scripts/spec.py lint` accepts, numbering from the highest existing
-     `B-NNN`: `- B-012 [bug] (YYYY-MM-DD, from morning-plan) Summary with
-     file:line` (tags: `bug`, `debt`, `idea`, `question`). Commit only that
+     `B-NNN`: `- B-012 [bug] [medium] (YYYY-MM-DD, from morning-plan) Summary
+     with file:line` (tags: `bug`, `debt`, `idea`, `question`; priority:
+     the one the user approved). Commit only that
      file with the subject `docs: add backlog items from brief plan`. Then
      delete the item from `open-findings.md`.
    - Items the user says are intended behavior: delete them from

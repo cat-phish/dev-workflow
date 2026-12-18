@@ -1,4 +1,25 @@
 # Backlog
 
+Ideas, bugs, tech debt, and open questions found outside the current task.
+Append here instead of expanding an in-progress PR.
+
+## Rules
+- Format: `- B-<NNN> [idea|bug|debt|question] [high|medium|low] (YYYY-MM-DD, from <source>) Summary.`
+- The priority tag is optional; an entry without one counts as `medium`. Give
+  every new entry a priority, `[medium]` unless there is a reason to pick
+  `[high]` (blocks daily use or other work) or `[low]` (polish, unlikely edge cases).
+- Extra context goes on indented lines beneath the entry.
+- Never reuse an ID; take the next number after the highest in the file.
+- When picked up, link the spec or PR (`-> F-NAME` or `-> <sha>`) and move to **Done** (prune old Done entries into `docs/archive/` at cycle close).
+- Filter or lint: `python3 scripts/spec.py backlog [--tag debt] [--priority high]` / `python3 scripts/spec.py lint`.
+
+## Ideas
+
 ## Issues
-- B-001 [bug] (2026-12-11, from morning-plan) `wf doctor` still warns that Antigravity `agentMode` is missing in `~/.gemini/antigravity-cli/settings.json` after the `wf sync-global` step was ticked; run it again and fix `sync-global` in scripts/wf.py if the warning stays
+- B-001 [bug] [medium] (2026-12-11, from morning-plan) `wf doctor` still warns that Antigravity `agentMode` is missing in `~/.gemini/antigravity-cli/settings.json` after the `wf sync-global` step was ticked; run it again and fix `sync-global` in scripts/wf.py if the warning stays
+
+## Tech debt
+
+## Questions
+
+## Done

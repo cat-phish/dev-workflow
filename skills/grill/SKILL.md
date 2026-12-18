@@ -16,7 +16,7 @@ chat, then hand all of them off together to a single fresh `spec-author` chat.
 ## Steps
 
 0. **Gather and order the grill queue.**
-   - **No features provided:** Skim `BACKLOG.md` and
+   - **No features provided:** Skim `BACKLOG.md` (`[high]` entries first) and
      `docs/specs/000-overview.md` for open items, then ask which features the
      user wants to grill in this session (from the backlog or pasted directly).
    - **Mixed checklist pasted (e.g. from Org-mode):** Sort each item into

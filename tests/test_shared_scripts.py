@@ -112,6 +112,21 @@ class TestSpec(ScriptTest):
         result = self.run_script("spec.py", "lint")
         self.assertIn("BACKLOG.md", result.stdout + result.stderr)
 
+    def test_backlog_priority_is_optional_and_defaults_to_medium(self):
+        self.write(
+            "BACKLOG.md",
+            "## Ideas\n"
+            "- B-001 [idea] [high] (2026-12-18, from session) Urgent.\n"
+            "- B-002 [idea] (2026-12-18, from session) No tag.\n"
+            "- B-003 [bug] [low] (2026-12-18, from session) Later.\n",
+        )
+        self.assertEqual(self.run_script("spec.py", "lint").returncode, 0)
+        listed = self.run_script("spec.py", "backlog", "--priority", "medium").stdout
+        self.assertIn("B-002", listed)
+        self.assertNotIn("B-001", listed)
+        self.write("BACKLOG.md", "## Ideas\n- B-001 [idea] [urgent] (2026-12-18, from session) Bad.\n")
+        self.assertIn("priority [urgent]", self.run_script("spec.py", "lint").stderr)
+
 
 class TestLocRatchet(ScriptTest):
     def ratchet(self, config):

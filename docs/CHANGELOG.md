@@ -1,5 +1,15 @@
 # Workflow changes
 
+- Backlog entries take an optional priority tag after the type tag:
+  `- B-012 [bug] [high] (2026-12-18, from session) Summary.` Allowed values are
+  `high`, `medium` and `low`; an entry without one counts as `medium`. Agents
+  now give every new entry a priority (`medium` unless there is a reason) and
+  say which one they picked. `spec.py lint` rejects other values, and
+  `spec.py backlog --priority high` filters by it. `morning-plan` suggests a
+  priority for each backlog item, and `cycle-plan`, `grill` and `next` look at
+  `[high]` entries first. Run `wf update --force` in each repo to get the new
+  `spec.py`.
+
 - Renamed the `brief-plan` skill back to `morning-plan`. "brief plan" and
   "morning plan" both still trigger it.
 

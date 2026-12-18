@@ -52,7 +52,8 @@ that implemented most of the cycle.
      `.plans/` is cleaned up. Use the format `scripts/spec.py lint` accepts
      under `## Tech debt` (no `- [ ]` checkboxes), numbering from the highest
      existing `B-NNN` in the backlog:
-     `- B-012 [debt] (YYYY-MM-DD, from slop-audit) Summary with file:line`
+     `- B-012 [debt] [low] (YYYY-MM-DD, from slop-audit) Summary with file:line`
+     (priority `[low]` for `Low` findings, otherwise `[medium]`)
 5. **Exit cleanly.** Save `.plans/next.md` and print a fresh-chat `Next chat:`
    prompt with the full output of `wf models standard` and `/plan: No` for
    either follow-up:
