@@ -1,5 +1,12 @@
 # Workflow changes
 
+- Parked quick fixes are tracked in the backlog. An entry whose summary starts
+  with `Quick fix:` fits the `quick-fix` lane. `grill` parks quick fixes it
+  finds mid-session right away and lists them at wrap-up with a fresh-chat
+  prompt each. Default timing is after the grill, unless a queued feature
+  depends on the fix. `next` shows open `Quick fix:` entries in every recap,
+  and `quick-fix` moves the entry to **Done** when it lands.
+
 - Backlog entries take an optional priority tag after the type tag:
   `- B-012 [bug] [high] (2026-12-18, from session) Summary.` Allowed values are
   `high`, `medium` and `low`; an entry without one counts as `medium`. Agents

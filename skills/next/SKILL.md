@@ -93,6 +93,10 @@ step without copy-pasting prompts or digging through old chat history.
        dirty files or stale-bookmark note).
      - **Up next:** target skill and resolved task/prompt.
      - **Model & `/plan`:** recommended setting (plus mismatch warning if any).
+     - **Parked quick fixes:** open `Quick fix:` entries in `BACKLOG.md`
+       (`[high]` first, at most 5 IDs, plus how many more). Each runs in its
+       own fresh chat (`Use the quick-fix skill for B-NNN.`). Skip the line
+       when there are none.
      - **Waiting on:** *(only include if a human gate is still open)*.
    - Ask: *"Switch model or `/plan` now if needed, then reply `yes` to proceed
      (or tell me what to do instead)."*

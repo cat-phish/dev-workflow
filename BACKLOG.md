@@ -8,6 +8,9 @@ Append here instead of expanding an in-progress PR.
 - The priority tag is optional; an entry without one counts as `medium`. Give
   every new entry a priority, `[medium]` unless there is a reason to pick
   `[high]` (blocks daily use or other work) or `[low]` (polish, unlikely edge cases).
+- Start the summary with `Quick fix:` when the item fits the `quick-fix` lane
+  (under an hour, 1–3 files). `next` lists open `Quick fix:` entries so parked
+  fixes are not forgotten.
 - Extra context goes on indented lines beneath the entry.
 - Never reuse an ID; take the next number after the highest in the file.
 - When picked up, link the spec or PR (`-> F-NAME` or `-> <sha>`) and move to **Done** (prune old Done entries into `docs/archive/` at cycle close).

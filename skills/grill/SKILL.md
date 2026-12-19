@@ -22,7 +22,8 @@ chat, then hand all of them off together to a single fresh `spec-author` chat.
    - **Mixed checklist pasted (e.g. from Org-mode):** Sort each item into
      **`quick-fix`** (clear bugs/CSS tweaks), **`grill`** (features needing
      design decisions), or **defer**. Offer to park `quick-fix` and deferred
-     items in `BACKLOG.md`, and propose an order for the
+     items in `BACKLOG.md` (quick fixes as `Quick fix:` entries, see Step 2),
+     and propose an order for the
      `grill` features (foundational ones first, e.g. tabs before tab
      shortcuts).
    - **Explicit feature(s) provided:** Confirm the list and order.
@@ -51,6 +52,14 @@ chat, then hand all of them off together to a single fresh `spec-author` chat.
      queue—reusing the decisions just settled.
    - After the last queued feature settles, ask if there is anything else to
      grill before wrapping up.
+   - **Quick fixes that come up mid-session:** do not fix them in this chat.
+     Park each one in `BACKLOG.md` right away as
+     `- B-NNN [bug] [medium] (YYYY-MM-DD, from grill) Quick fix: ...`
+     (`[high]` if it gets in the way of daily use), tell the user its ID, and
+     keep grilling. Default timing is **after** the grill, each in its own
+     fresh `quick-fix` chat, before or after `spec-author`. Run one **before**
+     grilling only when a feature still in the queue depends on the fixed
+     behavior; then stop, fix it, and grill that feature in a later session.
 3. **Write durable docs only when settled:**
    - Add or refine domain terms in `docs/glossary.md` (plain language a junior
      dev can follow).
@@ -70,3 +79,7 @@ chat, then hand all of them off together to a single fresh `spec-author` chat.
      Next chat: <wf models output> | /plan: No
      Use the spec-author skill to draft specs from .plans/grill-notes.md (<Feature 1>, <Feature 2>, ...).
      ```
+   - If quick fixes were parked this session, list them below that prompt
+     with `wf models standard` and one fresh-chat prompt each:
+     `Use the quick-fix skill for B-NNN.` They stay in `BACKLOG.md`, and
+     `next` keeps listing them until they move to **Done**.
