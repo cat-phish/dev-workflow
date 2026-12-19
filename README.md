@@ -11,9 +11,12 @@ documentation and quality checks.
 
 1. **Shape (`L` / ambiguous `M` work):**
    - **`grill`:** Clarify open decisions before writing specs or code. If you
-     don't name features upfront, `grill` checks the backlog and asks what you
-     want to shape; if you paste a mixed checklist (for example from Org-mode),
-     it sorts out `quick-fix` bugs and parks deferred items in `BACKLOG.md`.
+     don't name features upfront, `grill` checks the backlog (`[high]` entries
+     first) and asks what you want to shape; if you paste a mixed checklist
+     (for example from Org-mode), it sorts out `quick-fix` bugs and parks
+     deferred items in `BACKLOG.md`. Quick fixes that come up during a grill
+     are parked right away as `Quick fix:` backlog entries and listed at the
+     end with a fresh-chat prompt each, so the grill never turns into coding.
      You can grill a handful of features sequentially in one
      chat—each settled feature is saved to `.plans/grill-notes.md` (with agreed
      terms in `docs/glossary.md` and hard-to-reverse choices in `docs/adr/`).
@@ -33,7 +36,8 @@ documentation and quality checks.
    - **`quick-fix`:** Fast-track lane for small bugs, CSS tweaks, and
      daily-brief follow-ups without cycle ceremony—reproduce with a failing
      test, apply a minimal fix, commit to `dev`, and stop cleanly (no
-     `.plans/cycle-current.md`).
+     `.plans/cycle-current.md`). When the fix came from a backlog entry, it
+     moves that entry to **Done**.
    - **`handoff`:** Checkpoint current state to `.plans/handoff.md` when pausing
      mid-task, clearing context, or switching harnesses.
    - **`wf next` & `next` skill:** Active multi-step stages save their
@@ -41,7 +45,16 @@ documentation and quality checks.
      `wf next --all`) in a terminal to see which model and `/plan` flag to use
      (0 tokens), or run `next` (`/next` / `$next`) in a fresh chat to recap,
      check/switch model or `/plan`, and resume after
-     your OK. Standalone fixes delete `.plans/next.md` when finished.
+     your OK. Standalone fixes delete `.plans/next.md` when finished. The
+     `next` recap also lists open `Quick fix:` backlog entries (`[high]`
+     first) so parked fixes are not forgotten.
+   - **Backlog:** Each repo's `BACKLOG.md` holds one line per item:
+     `- B-012 [bug] [high] (2026-12-18, from grill) Quick fix: Summary.` The
+     type tag is `idea`, `bug`, `debt` or `question`. The priority tag
+     (`high`, `medium` or `low`) is optional and counts as `medium` when
+     missing; agents suggest one for every new entry. A summary that starts
+     with `Quick fix:` marks a small fix for the `quick-fix` lane. List them
+     with `python3 scripts/spec.py backlog --priority high`.
 4. **Cooldown (once at cycle end):**
    - **`slop-audit`:** Review the full cycle diff (`<base>..HEAD`) for
      duplication, regressions, weak tests, and doc drift; fix high-priority
