@@ -16,7 +16,7 @@ documentation and quality checks.
      (for example from Org-mode), it sorts out `quick-fix` bugs and parks
      deferred items in `BACKLOG.md`. Quick fixes that come up during a grill
      are parked right away as `Quick fix:` backlog entries and listed at the
-     end with a fresh-chat prompt each, so the grill never turns into coding.
+     end, so the grill never turns into coding.
      You can grill a handful of features sequentially in one
      chat—each settled feature is saved to `.plans/grill-notes.md` (with agreed
      terms in `docs/glossary.md` and hard-to-reverse choices in `docs/adr/`).
@@ -29,7 +29,10 @@ documentation and quality checks.
    - **`cycle-plan`:** Break approved specs into 3–8 small vertical PRs (local
      scoped slices, not GitHub Pull Requests) inside `.plans/cycle-current.md`.
      Only run when explicitly starting a cycle—never after standalone fixes or
-     daily-brief follow-ups.
+     daily-brief follow-ups. It also asks which parked `Quick fix:` backlog
+     entries join the cycle and puts them in PR 1 (or in a feature PR that
+     touches the same files). Fixes that get in the way of daily use don't
+     wait for a cycle: run `quick-fix` on them right away.
 3. **Build & Daily Fixes:**
    - **`pr-implement`:** Start a fresh chat per PR. Branch off `dev`, implement
      with tests, merge locally back into `dev`, and delete the branch.

@@ -2,10 +2,12 @@
 
 - Parked quick fixes are tracked in the backlog. An entry whose summary starts
   with `Quick fix:` fits the `quick-fix` lane. `grill` parks quick fixes it
-  finds mid-session right away and lists them at wrap-up with a fresh-chat
-  prompt each. Default timing is after the grill, unless a queued feature
-  depends on the fix. `next` shows open `Quick fix:` entries in every recap,
-  and `quick-fix` moves the entry to **Done** when it lands.
+  finds mid-session right away and lists them at wrap-up. `cycle-plan` asks
+  which open `Quick fix:` entries join the cycle and puts them in PR 1 (or in
+  a feature PR that touches the same files); `pr-implement` handles that PR
+  without a spec. Run `quick-fix` sooner only for fixes that get in the way of
+  daily use. `next` shows open `Quick fix:` entries in every recap, and the
+  fix moves the entry to **Done** when it lands.
 
 - Backlog entries take an optional priority tag after the type tag:
   `- B-012 [bug] [high] (2026-12-18, from session) Summary.` Allowed values are

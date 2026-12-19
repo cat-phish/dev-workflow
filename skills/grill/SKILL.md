@@ -56,10 +56,11 @@ chat, then hand all of them off together to a single fresh `spec-author` chat.
      Park each one in `BACKLOG.md` right away as
      `- B-NNN [bug] [medium] (YYYY-MM-DD, from grill) Quick fix: ...`
      (`[high]` if it gets in the way of daily use), tell the user its ID, and
-     keep grilling. Default timing is **after** the grill, each in its own
-     fresh `quick-fix` chat, before or after `spec-author`. Run one **before**
-     grilling only when a feature still in the queue depends on the fixed
-     behavior; then stop, fix it, and grill that feature in a later session.
+     keep grilling. By default they wait for the next `cycle-plan`, which
+     puts them in the cycle's first PR. Run one sooner in its own fresh
+     `quick-fix` chat only when it gets in the way of daily use, or when a
+     feature still in the grill queue depends on the fixed behavior (then
+     grill that feature in a later session).
 3. **Write durable docs only when settled:**
    - Add or refine domain terms in `docs/glossary.md` (plain language a junior
      dev can follow).
@@ -79,7 +80,7 @@ chat, then hand all of them off together to a single fresh `spec-author` chat.
      Next chat: <wf models output> | /plan: No
      Use the spec-author skill to draft specs from .plans/grill-notes.md (<Feature 1>, <Feature 2>, ...).
      ```
-   - If quick fixes were parked this session, list them below that prompt
-     with `wf models standard` and one fresh-chat prompt each:
-     `Use the quick-fix skill for B-NNN.` They stay in `BACKLOG.md`, and
-     `next` keeps listing them until they move to **Done**.
+   - If quick fixes were parked this session, list their IDs below that
+     prompt and say the next `cycle-plan` will slot them. For any the user
+     wants sooner, add a fresh-chat prompt with `wf models standard`:
+     `Use the quick-fix skill for B-NNN.`

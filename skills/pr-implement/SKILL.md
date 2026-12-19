@@ -14,7 +14,9 @@ Execute **one scoped task ("PR") only** per chat session so context stays small 
 1. **Load only what this PR needs.** Read the PR block in
    `.plans/cycle-current.md` (and `.plans/handoff.md` if resuming), read only
    the cited files, and pull spec behaviors with
-   `python3 scripts/spec.py show <ID> -s Behavior`.
+   `python3 scripts/spec.py show <ID> -s Behavior`. A Quick fixes PR has no
+   spec: work through its backlog entries like the `quick-fix` skill, one
+   failing test and fix per entry, and move each entry to **Done**.
 2. **Check model match (before editing).** Resolve this PR's saved model hint
    with `wf models <tier> --hint "<saved hint>"` so this step works when invoked
    directly. Choose the fallback tier from the cycle-plan guide. If a Light

@@ -21,7 +21,17 @@ deferred items in the backlog until the user asks for a new cycle.
 2. **Slice vertically ("tracer bullets").** Break each feature into thin
    end-to-end PRs that leave `dev` working and tested after every merge. Avoid
    giant horizontal "all backend first, all frontend later" PRs.
-3. **Write `.plans/cycle-current.md`** using this resumable structure per PR:
+3. **Slot parked quick fixes.** List the open `Quick fix:` entries in
+   `BACKLOG.md` (`[high]` first) and ask which ones join this cycle.
+   - A fix that touches files a feature PR already changes goes into that PR's
+     checklist.
+   - The rest go together into **PR 1 — Quick fixes (B-NNN, ...)**, so they
+     land before feature work. Use `Spec: none (backlog B-NNN, ...)`, the
+     `wf models standard` hint, and one checklist line per entry: failing
+     test, fix, move the entry to **Done** (`-> fixed YYYY-MM-DD`).
+   - Keep that PR to about 5 fixes. Leave the rest in the backlog; `next`
+     keeps listing them.
+4. **Write `.plans/cycle-current.md`** using this resumable structure per PR:
    - `### PR <N> — <Title>`
    - `- **Status:** todo | in-progress | paused | done`
    - `- **Branch:** <type>/<slug>` (branched off `dev`)
@@ -31,11 +41,11 @@ deferred items in the backlog until the user asks for a new cycle.
    - `- **Checklist:**` small `- [ ]` steps
    - `- **Verify:**` exact targeted test/build command
    - `- **Resume:**` blank until work pauses (branch, last green check, next step)
-4. **Include a cycle header** recording the starting `dev` commit SHA
+5. **Include a cycle header** recording the starting `dev` commit SHA
    (`Cycle base SHA: <sha>`) so Cooldown `slop-audit` can diff the exact cycle.
    Note that each `PR <N>` item is a local scoped slice merged into `dev`, not
    a separate GitHub Pull Request.
-5. **Exit cleanly.** Save PR 1 to `.plans/next.md` (per the `next` skill
+6. **Exit cleanly.** Save PR 1 to `.plans/next.md` (per the `next` skill
    format) and print PR 1's `Model hint & /plan` line right above a
    harness-neutral copy-pasteable fresh-chat prompt (no `/<skill>` or `$<skill>`
    prefix):
