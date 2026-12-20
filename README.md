@@ -9,6 +9,20 @@ documentation and quality checks.
 
 ## Workflow overview (Shape Up Cycles)
 
+0. **Start a new project (once):**
+   - **Stack already chosen:** run `wf init ~/code/my-app --stack <template>`,
+     then follow the steps it prints: `git init -b dev`, fill in `AGENTS.md`
+     and `docs/architecture.md`, install pre-commit, make the first commit,
+     and run `wf doctor`.
+   - **Stack not chosen yet:** say `Use the brainstorm skill` from `~/code`.
+     It interviews you about the idea, compares 2–3 stacks against the ones
+     you already use, and runs `wf init` once you approve. It then fills in
+     `AGENTS.md`, `docs/architecture.md` and `docs/adr/001-stack.md`, adds
+     your v1 features to `BACKLOG.md`, makes the first commit, and saves a
+     `grill` prompt to `.plans/next.md`. It writes no app code.
+   - In the first cycle, `cycle-plan` makes PR 1 a walking skeleton: the app
+     starts, one smoke test passes, and the build/lint/test commands in
+     `AGENTS.md` work. Feature PRs follow.
 1. **Shape (`L` / ambiguous `M` work):**
    - **`grill`:** Clarify open decisions before writing specs or code. If you
      don't name features upfront, `grill` checks the backlog (`[high]` entries
@@ -108,11 +122,11 @@ Claude Code, Codex, and Antigravity.
 Rough starting points for each workflow step. Raise the tier when the task is
 riskier than usual.
 
-| Tier     | Workflow steps                                                     | Claude Code         | Codex                | Antigravity               |
-| -------- | ------------------------------------------------------------------ | ------------------- | -------------------- | ------------------------- |
-| Light    | `handoff`, `release-promote`, mechanical PRs                       | Haiku 5.5 (Low)     | GPT-6 Luna (High)    | Gemini 4 Hydrogen (Low)   |
-| Standard | `spec-author`, `cycle-plan`, `pr-implement`, `quick-fix`, `retro`  | Sonnet 5.5 (Medium) | GPT-6.2 Sol (Medium) | Gemini 4 Neon (Medium)    |
-| Deep     | `grill`, `slop-audit`, `security-audit`, risky or unclear PRs      | Opus 5.5 (High)     | GPT-6.2 Astra (High) | Gemini 4 Carbon (High)    |
+| Tier     | Workflow steps                                                              | Claude Code         | Codex                | Antigravity             |
+| -------- | --------------------------------------------------------------------------- | ------------------- | -------------------- | ----------------------- |
+| Light    | `handoff`, `release-promote`, mechanical PRs                                | Haiku 5.5 (Low)     | GPT-6 Luna (High)    | Gemini 4 Hydrogen (Low) |
+| Standard | `spec-author`, `cycle-plan`, `pr-implement`, `quick-fix`, `retro`           | Sonnet 5.5 (Medium) | GPT-6.2 Sol (Medium) | Gemini 4 Neon (Medium)  |
+| Deep     | `brainstorm`, `grill`, `slop-audit`, `security-audit`, risky or unclear PRs | Opus 5.5 (High)     | GPT-6.2 Astra (High) | Gemini 4 Carbon (High)  |
 
 For `slop-audit`, prefer a model from a different family than the one that wrote
 the code.
@@ -145,7 +159,7 @@ dev-workflow/
 ├── deploy/                # systemd user service and timer for nightly briefs
 ├── global/RULES.md        # Shared rules synced to Claude, Codex, and Antigravity
 ├── hooks/                 # Claude Code hooks (context-size reminder)
-├── skills/                # 13 portable SKILL.md workflows (shared across all 3 harnesses)
+├── skills/                # 14 portable SKILL.md workflows (shared across all 3 harnesses)
 ├── scripts/
 │   ├── wf.py              # CLI: sync-global, init, adopt, doctor, update, models, next, brief
 │   ├── spec.py            # Configurable spec and backlog linter/reader

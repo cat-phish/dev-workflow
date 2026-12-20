@@ -1,5 +1,16 @@
 # Workflow changes
 
+- New `brainstorm` skill for starting a project when the stack is not chosen
+  yet. It interviews you about the idea, recommends a stack (preferring ones
+  already used under `~/code`), runs `wf init` after you approve, fills in
+  `AGENTS.md`, `docs/architecture.md` and `docs/adr/001-stack.md`, seeds
+  `BACKLOG.md` with v1 features, makes the first commit, and hands off to
+  `grill`. `grill` now spots an unfilled `docs/architecture.md`: it sends you
+  to `brainstorm` when no stack is chosen, or grills the architecture first
+  when one is. `cycle-plan` makes PR 1 of a project with no app code a walking
+  skeleton. `wf init` prints the full path to the first grill (first commit,
+  `wf doctor`, `grill`), and `wf next` treats `brainstorm` as a deep-tier step.
+
 - Parked quick fixes are tracked in the backlog. An entry whose summary starts
   with `Quick fix:` fits the `quick-fix` lane. `grill` parks quick fixes it
   finds mid-session right away and lists them at wrap-up. `cycle-plan` asks

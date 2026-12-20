@@ -33,6 +33,13 @@ chat, then hand all of them off together to a single fresh `spec-author` chat.
    existing `docs/adr/` entries, and only the code files directly involved for
    the current feature. Never ask the user anything the codebase already
    answers.
+   - **New project check:** if `docs/architecture.md` still shows the
+     template's `*(...)*` placeholders, the architecture is not settled yet.
+     If the user has not picked a stack, stop and recommend the `brainstorm`
+     skill. If the stack is known, grill the architecture as feature 0 before
+     anything else: fill in `docs/architecture.md` sections 1–4, write
+     `docs/adr/001-stack.md`, and update the `Stack:` line and planned
+     build/lint/test commands in `AGENTS.md`.
 2. **Grill one feature at a time (in order, within this chat).** For each
    feature in the agreed queue:
    - Interview in short rounds (3–5 concrete questions per round) covering:

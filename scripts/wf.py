@@ -588,8 +588,11 @@ def cmd_init(args: argparse.Namespace) -> int:
 
     log("\nNext steps:")
     log(f"  1. cd {target} && git init -b dev")
-    log("  2. Fill in AGENTS.md and docs/architecture.md for your stack.")
+    log("  2. Fill in AGENTS.md and docs/architecture.md for your stack (or let the brainstorm skill do it).")
     log("  3. Run `pre-commit install` (or configure .githooks) and `python3 scripts/spec.py lint`.")
+    log('  4. git add -A && git commit -m "chore: initial workflow scaffold"')
+    log(f"  5. wf doctor {target}")
+    log("  6. In a fresh chat inside the repo: Use the grill skill to shape the first features.")
     return 0
 
 
@@ -1711,7 +1714,7 @@ def supplemental_model_options(info: dict) -> str:
     skill = info["next_skill"]
     if skill in ("", "none"):
         return ""
-    if skill in ("grill", "slop-audit", "security-audit"):
+    if skill in ("brainstorm", "grill", "slop-audit", "security-audit"):
         fallback_tier = "deep"
     elif skill == "release-promote":
         fallback_tier = "light"

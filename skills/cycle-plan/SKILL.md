@@ -21,6 +21,13 @@ deferred items in the backlog until the user asks for a new cycle.
 2. **Slice vertically ("tracer bullets").** Break each feature into thin
    end-to-end PRs that leave `dev` working and tested after every merge. Avoid
    giant horizontal "all backend first, all frontend later" PRs.
+   - **New project:** if the repo has no app code yet (only workflow docs and
+     scripts), PR 1 is a **walking skeleton**. It adds the framework scaffold
+     that starts and serves one trivial page or command, plus one smoke test.
+     It also turns the planned build/lint/test commands in `AGENTS.md` into
+     real ones, gets pre-commit passing, and marks the dependency ledger in
+     `docs/roadmap.md` approved. Feature PRs start at PR 2, and a quick-fix PR
+     (Step 3) moves after the skeleton.
 3. **Slot parked quick fixes.** List the open `Quick fix:` entries in
    `BACKLOG.md` (`[high]` first) and ask which ones join this cycle.
    - A fix that touches files a feature PR already changes goes into that PR's
