@@ -209,10 +209,18 @@ class TestWfNext(unittest.TestCase):
             self.assertIn(f"Options: {choices}", wf.format_repo_next(info))
 
     def test_three_harness_hint_round_trips_in_text_and_json(self) -> None:
+        self.assertEqual(
+            self.model_hint("light"),
+            "Claude Code: Sonnet 5.5 (Low), Codex: GPT-6.2 Sol (Low), Antigravity: Gemini 4 Hydrogen (Medium)",
+        )
         hint = self.model_hint("standard")
         self.assertEqual(
             hint,
-            "Claude Code: Sonnet 5.5 (Medium), Codex: GPT-6.2 Sol (Medium), Antigravity: Gemini 4 Neon (Medium)",
+            "Claude Code: Opus 5.5 (Medium), Codex: GPT-6.3 Astra (Medium), Antigravity: Gemini 4 Neon (High)",
+        )
+        self.assertEqual(
+            self.model_hint("deep"),
+            "Claude Code: Opus 5.5 (High), Codex: GPT-6.3 Astra (High), Antigravity: Gemini 4 Carbon (High)",
         )
         with tempfile.TemporaryDirectory() as tmp:
             repo = init_temp_repo(Path(tmp), "demo")

@@ -57,9 +57,9 @@ def brief_claude_allowed_tools(changed: list[dict]) -> str:
             rules += [f"Bash({prefix} {sub})", f"Bash({prefix} {sub} *)"]
     return ",".join(rules)
 MODEL_HINTS = {
-    "light": "Claude Code: Haiku 5.5 (Low), Codex: GPT-6 Luna (High), Antigravity: Gemini 4 Hydrogen (Low)",
-    "standard": "Claude Code: Sonnet 5.5 (Medium), Codex: GPT-6.2 Sol (Medium), Antigravity: Gemini 4 Neon (Medium)",
-    "deep": "Claude Code: Opus 5.5 (High), Codex: GPT-6.2 Astra (High), Antigravity: Gemini 4 Carbon (High)",
+    "light": "Claude Code: Sonnet 5.5 (Low), Codex: GPT-6.2 Sol (Low), Antigravity: Gemini 4 Hydrogen (Medium)",
+    "standard": "Claude Code: Opus 5.5 (Medium), Codex: GPT-6.3 Astra (Medium), Antigravity: Gemini 4 Neon (High)",
+    "deep": "Claude Code: Opus 5.5 (High), Codex: GPT-6.3 Astra (High), Antigravity: Gemini 4 Carbon (High)",
 }
 CODEX_APPROVAL_DEFAULTS = {
     "approval_policy": "on-request",
@@ -1701,7 +1701,7 @@ def resolve_model_hint(model: str, fallback_tier: str) -> str:
     if all(label in hint for label in ("claude code:", "codex:", "antigravity:")):
         return model
 
-    if re.search(r"\b(opus|astra|carbon)\b", hint):
+    if re.search(r"\b(fable|opus|astra|carbon)\b", hint):
         return MODEL_HINTS["deep"]
     if re.search(r"\b(sonnet|sol|neon)\b", hint):
         return MODEL_HINTS["standard"]
@@ -1716,8 +1716,6 @@ def supplemental_model_options(info: dict) -> str:
         return ""
     if skill in ("brainstorm", "grill", "slop-audit", "security-audit"):
         fallback_tier = "deep"
-    elif skill == "release-promote":
-        fallback_tier = "light"
     else:
         fallback_tier = "standard"
     choices = resolve_model_hint(info["model"], fallback_tier)

@@ -1,5 +1,13 @@
 # Workflow changes
 
+- Updated `wf models` tiers for stronger capability and cross-harness parity
+  (`light`: `Sonnet 5.5 (Low)` / `GPT-6.2 Sol (Low)` / `Gemini 4 Hydrogen (Medium)`,
+  `standard`: `Opus 5.5 (Medium)` / `GPT-6.3 Astra (Medium)` / `Gemini 4 Neon (High)`,
+  `deep`: `Opus 5.5 (High)` / `GPT-6.3 Astra (High)` / `Gemini 4 Carbon (High)`).
+  Tightened tier rules in `global/RULES.md` and `cycle-plan` so multi-process or
+  restart-state work, migrations/journal/undo, and 3+-subsystem (~12+ file) PRs
+  default to `deep`, and bumped `release-promote` from `light` to `standard`.
+
 - New `brainstorm` skill for starting a project when the stack is not chosen
   yet. It interviews you about the idea, recommends a stack (preferring ones
   already used under `~/code`), runs `wf init` after you approve, fills in

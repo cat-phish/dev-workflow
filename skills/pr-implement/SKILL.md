@@ -80,6 +80,5 @@ Execute **one scoped task ("PR") only** per chat session so context stays small 
    ```
    If all PRs in a multi-PR build cycle are done, use `wf models deep` with
    `/plan: No` and the prompt `Use the slop-audit skill on the current cycle in .plans/cycle-current.md.`
-   For a Cooldown cleanup or single-PR follow-up, go straight to `retro` with
-   `wf models standard` or `release-promote` with `wf models light`, both with
-   `/plan: No`.
+   For a Cooldown cleanup or single-PR follow-up, go straight to `retro` or
+   `release-promote` with `wf models standard` and `/plan: No`.

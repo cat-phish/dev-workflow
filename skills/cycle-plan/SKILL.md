@@ -68,6 +68,6 @@ Copy the full output of `wf models <tier>` into the PR's model hint.
 
 | Tier | Work | `/plan` |
 |---|---|---|
-| Deep | Ambiguous cross-service bugs, transaction or permission changes, risky refactors | Yes when the approach needs review before edits |
-| Standard | Normal API and UI features, scoped bug fixes, integrations, or verification involving multiple processes or retained state across restarts | No by default |
+| Deep | Ambiguous cross-service bugs, transaction/concurrency/migration/journal/undo or permission changes, multi-process or restart-state verification, cross-layer PRs spanning 3+ subsystems (~12+ files), risky refactors | Yes when the approach needs review before edits |
+| Standard | Scoped single-subsystem API or UI features, scoped bug fixes, straightforward integrations, or `release-promote` | No by default |
 | Light | Dead-code removal, test deduplication, mechanical edits, or doc sync with a known check | No by default |
