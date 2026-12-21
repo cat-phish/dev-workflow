@@ -1343,19 +1343,32 @@ def cmd_brief(args: argparse.Namespace) -> int:
                     )
                     return 0
 
+            model = args.model
+            effort = getattr(args, "effort", None)
+            if args.harness == "claude":
+                model = model or "opus"
+                effort = effort or "high"
+                base_model = model
+            elif args.harness == "codex":
+                base_model = model or "Codex configured default"
+            else:
+                sys.exit(f"Unsupported harness: {args.harness}")
+
+            reported_model = f"{base_model} ({effort})" if effort else base_model
             prompt = (
                 "Follow the daily-brief skill strictly. Run `wf brief --context`, "
-                "inspect only the changed repos within the 12-file / 2-search cap "
+                "inspect only the changed repos within the 16-file / 2-search cap "
                 "(use read-only `git -C <repo-name> diff` / `git -C <repo-name> show` from ~/code, "
                 "for example `git -C rifferr show HEAD`, to inspect actual diffs), "
-                f"write a plain-language brief (under 180 lines, junior-dev readable) to {target}, "
+                "perform a lightweight read-only audit of today's diffs (checking for subtle logic bugs, "
+                "concurrency/state-machine edge cases, N+1 queries or blocking sync I/O, missing guards/tests, "
+                "and doc/config mismatches, especially on standalone commits outside a cycle audit), "
+                f"write a plain-language brief (under 200 lines, junior-dev readable, including `- **Model:** {args.harness} / {reported_model}` near the top) to {target}, "
                 f"update the bounded open-findings inbox at {open_findings}, "
                 "use that inbox as the only carry-over and skip older brief files and plan prompts, "
                 "and finish by running `wf brief --mark-done`. Never edit project code."
             )
-            model = args.model
             if args.harness == "claude":
-                model = model or "sonnet"
                 cmd = [
                     "claude",
                     "-p",
@@ -1364,23 +1377,25 @@ def cmd_brief(args: argparse.Namespace) -> int:
                     str(args.max_turns),
                     "--model",
                     model,
+                    "--effort",
+                    effort,
                     "--allowedTools",
                     brief_claude_allowed_tools(changed),
                 ]
-            elif args.harness == "codex":
+            else:
                 cmd = ["codex", "exec", "--cd", str(CODE_ROOT)]
                 if model:
                     cmd.extend(["--model", model])
+                if effort:
+                    cmd.extend(["-c", f"model_reasoning_effort={effort}"])
                 cmd.append(prompt)
-            else:
-                sys.exit(f"Unsupported harness: {args.harness}")
 
-            reported_model = model or "Codex configured default"
             if args.dry_run:
                 log(f"[DRY RUN] Would run ({args.harness}) for {len(changed)} changed repo(s): {', '.join(r['name'] for r in changed)}")
                 log(f"[DRY RUN] Target: {target}")
                 log(f"[DRY RUN] Model: {reported_model}")
-                log(f"[DRY RUN] Command: {' '.join(cmd[:6])} ...")
+                log(f"[DRY RUN] Timeout: {args.timeout_minutes}m")
+                log(f"[DRY RUN] Command: {' '.join(cmd[:8])} ...")
                 return 0
 
             target.parent.mkdir(parents=True, exist_ok=True)
@@ -1892,12 +1907,15 @@ def main() -> int:
     p_brief.add_argument("--harness", choices=("claude", "codex"), default=os.environ.get("WF_BRIEF_HARNESS", "claude"))
     p_brief.add_argument("--max-turns", type=int, default=int(os.environ.get("WF_BRIEF_MAX_TURNS", "25")))
     p_brief.add_argument("--model", default=os.environ.get("WF_BRIEF_MODEL") or None,
-                         help="Model override (defaults to WF_BRIEF_MODEL, then Sonnet for Claude or the Codex configuration)")
+                         help="Model override (defaults to WF_BRIEF_MODEL, then opus for Claude or the Codex configuration)")
+    p_brief.add_argument("--effort", choices=("low", "medium", "high", "xhigh", "max"),
+                         default=(os.environ.get("WF_BRIEF_EFFORT") or "").strip().lower() or None,
+                         help="Reasoning effort override (defaults to WF_BRIEF_EFFORT, then high for Claude or the Codex configuration)")
     p_brief.add_argument("--min-idle-minutes", type=int, default=int(os.environ.get("WF_BRIEF_IDLE_MINUTES", "0")),
                          help="Defer if any changed repo was modified within the last N minutes")
     p_brief.add_argument("--max-idle-days", type=int, default=int(os.environ.get("WF_BRIEF_MAX_IDLE_DAYS", "0")),
                          help="Skip if no changed repo was modified within the last N days")
-    p_brief.add_argument("--timeout-minutes", type=int, default=int(os.environ.get("WF_BRIEF_TIMEOUT_MINUTES", "10")),
+    p_brief.add_argument("--timeout-minutes", type=int, default=int(os.environ.get("WF_BRIEF_TIMEOUT_MINUTES", "15")),
                          help="Hard timeout for the headless harness run")
     p_brief.set_defaults(func=cmd_brief)
 

@@ -41,10 +41,11 @@ def make_brief_args(**overrides: object) -> argparse.Namespace:
         "dry_run": False,
         "harness": "claude",
         "max_turns": 12,
-        "model": "sonnet",
+        "model": "opus",
+        "effort": "high",
         "min_idle_minutes": 0,
         "max_idle_days": 0,
-        "timeout_minutes": 10,
+        "timeout_minutes": 15,
     }
     base.update(overrides)
     return argparse.Namespace(**base)
@@ -257,14 +258,15 @@ class TestBriefDoctorHook(unittest.TestCase):
 class TestBriefModel(unittest.TestCase):
     def test_selects_and_reports_model_for_each_harness(self) -> None:
         cases = (
-            ("claude", "", [], "sonnet"),
-            ("claude", "sonnet", ["--model", "haiku"], "haiku"),
-            ("codex", "", [], None),
-            ("codex", "gpt-6-luna", [], "gpt-6-luna"),
-            ("codex", "gpt-6-luna", ["--model", "gpt-6.2-sol"], "gpt-6.2-sol"),
+            ("claude", "", "", [], "opus", "high", "opus (high)"),
+            ("claude", "sonnet", "medium", [], "sonnet", "medium", "sonnet (medium)"),
+            ("claude", "sonnet", "low", ["--model", "haiku", "--effort", "medium"], "haiku", "medium", "haiku (medium)"),
+            ("codex", "", "", [], None, None, "Codex configured default"),
+            ("codex", "gpt-6.3-astra", "high", [], "gpt-6.3-astra", "high", "gpt-6.3-astra (high)"),
+            ("codex", "gpt-6-luna", "low", ["--model", "gpt-6.2-sol", "--effort", "medium"], "gpt-6.2-sol", "medium", "gpt-6.2-sol (medium)"),
         )
-        for harness, env_model, options, expected_model in cases:
-            with self.subTest(harness=harness, env_model=env_model, options=options):
+        for harness, env_model, env_effort, options, expected_model, expected_effort, reported_model in cases:
+            with self.subTest(harness=harness, env_model=env_model, env_effort=env_effort, options=options):
                 with tempfile.TemporaryDirectory() as tmp:
                     root = Path(tmp)
                     target = root / "brief.md"
@@ -272,7 +274,7 @@ class TestBriefModel(unittest.TestCase):
                     buf = io.StringIO()
                     with (
                         mock.patch.object(sys, "argv", argv),
-                        mock.patch.dict(wf.os.environ, {"WF_BRIEF_MODEL": env_model}),
+                        mock.patch.dict(wf.os.environ, {"WF_BRIEF_MODEL": env_model, "WF_BRIEF_EFFORT": env_effort}),
                         mock.patch.object(wf, "CODE_ROOT", root),
                         mock.patch.object(wf, "init_briefs_dir"),
                         mock.patch.object(wf, "load_brief_state", return_value={}),
@@ -285,16 +287,28 @@ class TestBriefModel(unittest.TestCase):
                         argv.append("--dry-run")
                         self.assertEqual(wf.main(), 0)
                         run.assert_not_called()
-                        reported_model = expected_model or "Codex configured default"
                         self.assertIn(f"Model: {reported_model}\n", buf.getvalue())
+                        self.assertIn("Timeout: 15m\n", buf.getvalue())
 
                         argv.pop()
                         self.assertEqual(wf.main(), 1)
                         command = run.call_args.args[0]
+                        self.assertEqual(run.call_args.kwargs["timeout"], 15 * 60)
                         if expected_model is None:
                             self.assertNotIn("--model", command)
                         else:
                             self.assertEqual(command[command.index("--model") + 1], expected_model)
+                        if harness == "claude":
+                            self.assertEqual(command[command.index("--effort") + 1], expected_effort)
+                            prompt = command[command.index("-p") + 1]
+                        else:
+                            if expected_effort is None:
+                                self.assertNotIn("-c", command)
+                            else:
+                                self.assertEqual(command[command.index("-c") + 1], f"model_reasoning_effort={expected_effort}")
+                            prompt = command[-1]
+                        self.assertIn(f"- **Model:** {harness} / {reported_model}", prompt)
+                        self.assertIn("lightweight read-only audit", prompt)
                         self.assertIn(f"(`{reported_model}`)", target.read_text(encoding="utf-8"))
 
     def test_claude_run_allows_read_only_git_diff_inspection(self) -> None:

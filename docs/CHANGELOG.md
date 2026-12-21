@@ -1,5 +1,13 @@
 # Workflow changes
 
+- Upgraded `wf brief --run` to default to Claude `opus` at `high` effort
+  (`--effort` / `WF_BRIEF_EFFORT`) with a 15-minute timeout, passing `--effort`
+  to Claude Code (and `-c model_reasoning_effort=...` to Codex when set),
+  reporting model and effort in dry-run output, failure notices, and the brief
+  header. Expanded `daily-brief` to run a lightweight read-only diff audit
+  within a 16-file / 200-line cap, focusing on standalone commits outside a
+  cycle audit.
+
 - Updated `wf models` tiers for stronger capability and cross-harness parity
   (`light`: `Sonnet 5.5 (Low)` / `GPT-6.2 Sol (Low)` / `Gemini 4 Hydrogen (Medium)`,
   `standard`: `Opus 5.5 (Medium)` / `GPT-6.3 Astra (Medium)` / `Gemini 4 Neon (High)`,
