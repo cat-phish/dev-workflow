@@ -1,5 +1,11 @@
 # Workflow changes
 
+- When a step needs plan mode, its pasted prompt now starts with `/plan `.
+  Claude Code, Codex (0.94+), and Antigravity all switch to plan mode from it,
+  so you no longer have to turn it on by hand. `wf next` adds the prefix too.
+- `loc_ratchet.py` reads `[ratchet] exempt` for files allowed to stay large.
+  This repo exempts `scripts/wf.py`.
+
 - Pasted prompts now check the model. Every `Next chat:` prompt (and the
   `Prompt:` line from `wf next`) ends with
   `Expected: <wf models line> | Plan mode: Yes/No`. A new rule in

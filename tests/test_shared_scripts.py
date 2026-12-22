@@ -146,6 +146,11 @@ class TestLocRatchet(ScriptTest):
         result = self.ratchet('[ratchet]\nmax_lines = 2\ngenerated = ["src/api/schema.d.ts"]\n')
         self.assertNotIn("src/api/schema.d.ts", result.stdout)
 
+    def test_skips_exempt_files(self):
+        self.write("big.py", "a\nb\nc\n")
+        result = self.ratchet('[ratchet]\nmax_lines = 2\nexempt = ["big.py"]\n')
+        self.assertNotIn("big.py", result.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()

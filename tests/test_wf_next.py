@@ -71,6 +71,23 @@ class TestWfNext(unittest.TestCase):
             self.assertIn("human review", info["waiting_on"])
             self.assertEqual(info["warnings"], [])
 
+    def test_plan_mode_yes_prefixes_prompt_with_plan(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = init_temp_repo(Path(tmp), "demo")
+            (repo / ".plans").mkdir()
+            (repo / ".plans" / "next.md").write_text(
+                "# Next Step\n\n"
+                "- **Next skill:** pr-implement\n"
+                "- **Model:** Sonnet (High)\n"
+                "- **Plan mode:** Yes\n"
+                "- **Prompt:** Use the pr-implement skill on PR 2.\n",
+                encoding="utf-8",
+            )
+            self.assertIn(
+                "Prompt:  /plan Use the pr-implement skill on PR 2. Expected: Sonnet (High) | Plan mode: Yes",
+                wf.format_repo_next(wf.inspect_repo_next(repo)),
+            )
+
     def test_detects_stale_pr_bookmark_against_cycle_current(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             repo = init_temp_repo(Path(tmp), "demo")

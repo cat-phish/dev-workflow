@@ -76,7 +76,7 @@ Execute **one scoped task ("PR") only** per chat session so context stays small 
    Use the same choices and Plan mode in the line above the fresh-chat prompt:
    ```text
    Next chat: <full wf models output> | /plan: Yes/No
-   Use the pr-implement skill on PR <N> (<Title>) from .plans/cycle-current.md. Expected: <full wf models output> | Plan mode: Yes/No
+   [/plan ]Use the pr-implement skill on PR <N> (<Title>) from .plans/cycle-current.md. Expected: <full wf models output> | Plan mode: Yes/No
    ```
    If all PRs in a multi-PR build cycle are done, use `wf models deep` with
    `/plan: No` and the prompt `Use the slop-audit skill on the current cycle in .plans/cycle-current.md.`

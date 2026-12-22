@@ -9,8 +9,9 @@ line count and fail if they grow further.
 a recorded ceiling or add a new over-cap file unless `--allow-grow` is given.
 
 The cap comes from `[ratchet].max_lines` in `.workflow.toml` unless
-`--max-lines` is given. `[ratchet].generated` lists generated files to skip,
-as paths relative to the root.
+`--max-lines` is given. `[ratchet].generated` lists generated files to skip, and `[ratchet].exempt`
+lists files deliberately allowed to stay large; both are paths relative to
+the root.
 
 Usage:
     python3 scripts/loc_ratchet.py [--max-lines 600] [--baseline .loc-baseline.json]
@@ -94,7 +95,7 @@ def main() -> int:
         args.max_lines = config.get("max_lines", 600)
 
     over: dict[str, int] = {}
-    for p in iter_sources(root, set(config.get("generated", []))):
+    for p in iter_sources(root, set(config.get("generated", []) + config.get("exempt", []))):
         n = line_count(p)
         if n > args.max_lines:
             over[str(p.relative_to(root))] = n

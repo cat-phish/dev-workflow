@@ -2,3 +2,7 @@ version = 1
 project = "dev-workflow"
 stack = "minimal"
 managed_by = "dev-workflow"
+
+[ratchet]
+# wf.py is one CLI entry point on purpose; see docs/CHANGELOG.md.
+exempt = ["scripts/wf.py"]
