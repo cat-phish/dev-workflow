@@ -18,6 +18,8 @@ Append here instead of expanding an in-progress PR.
 
 ## Ideas
 
+- B-004 [idea] [low] (2026-12-21, from chat) Quick fix: zsh tab completion for `wf`. Add `wf completion zsh`, which prints a `_wf` function built from the argparse subcommands and flags. The nix-managed `~/.zshrc` then loads it with `source <(wf completion zsh)` after `compinit` (handoff for the nix config repo).
+
 ## Issues
 - B-001 [bug] [medium] (2026-12-11, from morning-plan) `wf doctor` still warns that Antigravity `agentMode` is missing in `~/.gemini/antigravity-cli/settings.json` after the `wf sync-global` step was ticked; run it again and fix `sync-global` in scripts/wf.py if the warning stays
 
