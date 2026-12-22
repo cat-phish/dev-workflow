@@ -108,5 +108,5 @@ skeleton (see `cycle-plan`).
    print:
    ```text
    Next chat: <wf models deep output> | /plan: No
-   Use the grill skill on the v1 features in BACKLOG.md (B-001 ... B-00N), foundational ones first.
+   Use the grill skill on the v1 features in BACKLOG.md (B-001 ... B-00N), foundational ones first. Expected: <wf models deep output> | Plan mode: No
    ```

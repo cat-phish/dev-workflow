@@ -1,5 +1,13 @@
 # Workflow changes
 
+- Pasted prompts now check the model. Every `Next chat:` prompt (and the
+  `Prompt:` line from `wf next`) ends with
+  `Expected: <wf models line> | Plan mode: Yes/No`. A new rule in
+  `global/RULES.md` tells the agent that receives the prompt to compare this
+  with its own model, effort, and plan mode before doing anything, and to ask
+  you to confirm when they differ. With `Plan mode: Yes`, the agent asks you
+  to turn plan mode on, or shows a plan and waits for approval before editing.
+
 - In-progress bookmarks: `brainstorm`, `quick-fix`, and `security-audit` now
   write `.plans/next.md` as soon as their scope is agreed (like `grill`), so
   the dev-dashboard shows them as active and `next` can resume them after a

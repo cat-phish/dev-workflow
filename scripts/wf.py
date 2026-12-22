@@ -1756,7 +1756,9 @@ def format_repo_next(info: dict) -> str:
     if options := supplemental_model_options(info):
         lines.append(f"  Options: {options}")
     if info["prompt"]:
-        lines.append(f"  Prompt:  {info['prompt']}")
+        # Suffix lets the agent receiving the pasted prompt check its model and plan mode.
+        expected = f" Expected: {info['model']} | Plan mode: {info['plan_mode'] or 'No'}" if info["model"] else ""
+        lines.append(f"  Prompt:  {info['prompt']}{expected}")
     if info["read_first"]:
         lines.append(f"  Read:    {info['read_first']}")
     if info["waiting_on"]:

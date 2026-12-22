@@ -98,7 +98,7 @@ chat, then hand all of them off together to a single fresh `spec-author` chat.
      one-line prompt (no `/<skill>` or `$<skill>` prefix) for a fresh chat:
      ```text
      Next chat: <wf models output> | /plan: No
-     Use the spec-author skill to draft specs from .plans/grill-notes.md (<Feature 1>, <Feature 2>, ...).
+     Use the spec-author skill to draft specs from .plans/grill-notes.md (<Feature 1>, <Feature 2>, ...). Expected: <wf models output> | Plan mode: No
      ```
    - If quick fixes were parked this session, list their IDs below that
      prompt and say the next `cycle-plan` will slot them. For any the user

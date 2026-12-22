@@ -58,7 +58,7 @@ deferred items in the backlog until the user asks for a new cycle.
    prefix):
    ```text
    Next chat: <wf models output> | /plan: Yes/No
-   Use the pr-implement skill on PR 1 (<Title>) from .plans/cycle-current.md.
+   Use the pr-implement skill on PR 1 (<Title>) from .plans/cycle-current.md. Expected: <wf models output> | Plan mode: Yes/No
    ```
 
 ## Model & Reasoning Guide

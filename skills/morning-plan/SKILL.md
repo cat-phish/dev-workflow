@@ -110,5 +110,5 @@ yourself, suggest the split, and let the user override it in one reply.
 Run each step in its own fresh chat. Tick the box when the step is done.
 
 - [ ] **1. <repo> — <task>** (`<skill>`, <tier>, /plan: No)
-  - Prompt: `Use the <skill> skill in ~/code/<repo> to ... Then tick step 1 in ~/code/.plans/morning.md — stop when done, do not start a new cycle or touch unrelated backlog items.`
+  - Prompt: `Use the <skill> skill in ~/code/<repo> to ... Then tick step 1 in ~/code/.plans/morning.md — stop when done, do not start a new cycle or touch unrelated backlog items. Expected: <tier's wf models line> | Plan mode: No`
 ```

@@ -36,5 +36,5 @@ handing work to another harness (Claude, Codex, or Antigravity).
    resume with `Use the next skill`):
    ```text
    Next chat: <full wf models output> | /plan: Yes/No
-   Resume from .plans/handoff.md (and .plans/cycle-current.md if present). Follow AGENTS.md.
+   Resume from .plans/handoff.md (and .plans/cycle-current.md if present). Follow AGENTS.md. Expected: <full wf models output> | Plan mode: Yes/No
    ```

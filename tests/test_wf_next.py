@@ -61,6 +61,11 @@ class TestWfNext(unittest.TestCase):
                 f"Options: {self.model_hint('standard')}",
                 wf.format_repo_next(info),
             )
+            self.assertIn(
+                "Prompt:  Use the cycle-plan skill for approved spec F-EXPORT. "
+                "Expected: Sonnet (High) (alt: Gemini Neon Medium/High) | Plan mode: No",
+                wf.format_repo_next(info),
+            )
             self.assertEqual(info["plan_mode"], "No")
             self.assertEqual(info["read_first"], "docs/specs/features/F-EXPORT.md")
             self.assertIn("human review", info["waiting_on"])
