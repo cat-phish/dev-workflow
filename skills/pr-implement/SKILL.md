@@ -70,7 +70,9 @@ Execute **one scoped task ("PR") only** per chat session so context stays small 
    if it already failed before this PR: fix it, or ask the user. Commit with the user's git identity only (no AI
    co-author trailers), merge locally back into `dev`, and delete the local
    feature branch (unless the user asked to keep the branch open for review).
-   Mark the item `done`, clear `Resume:`, remove `.plans/handoff.md` if this PR
+   Set the PR's `- **Status:**` line to plain `done`, with no commit hash or
+   note after it (the dev-dashboard reads this line, and the merge commit is
+   already in `git log`). Clear `Resume:`, remove `.plans/handoff.md` if this PR
    resumed from a handoff, and resolve the next item's model hint as in step 2.
    Save the full output and the next item's Plan mode in `.plans/next.md`.
    Use the same choices and Plan mode in the line above the fresh-chat prompt:

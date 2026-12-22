@@ -1,5 +1,7 @@
 # Workflow changes
 
+- `pr-implement` now sets a finished PR's status to plain `done`, never
+  `done (<commit>)`, so every cycle file uses the same four status values.
 - `wf completion zsh` prints a zsh tab-completion function for `wf`
   subcommands and flags. Load it after `compinit` with
   `source <(wf completion zsh)`.
