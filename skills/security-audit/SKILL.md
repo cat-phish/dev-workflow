@@ -17,6 +17,23 @@ boundary** or **one fix diff**—never audit an entire large repo in one prompt.
 - Put only **sanitized, safe-to-publish** docs (high-level security model,
   hardening lessons after fixes ship) in tracked `docs/security/`.
 
+## Bookmark
+Once the mode and boundary (or fix diff) are agreed, follow the in-progress
+bookmark rule in the global rules (check for an existing bookmark first) and
+write `.plans/next.md` with
+`Last completed: security-audit started (Mode <A|B|C>: <boundary or diff>)`,
+`Next skill: security-audit`, the full output of `wf models deep`,
+`Plan mode: No`, `Prompt: Use the security-audit skill, Mode <X>, on
+<boundary or diff>; resume from .plans/security/.`,
+`Read first: .plans/security/surface.md` (plus any findings file already
+written), and `Waiting on: none`. Save findings to `.plans/security/` as you
+confirm them, not only at the end, so a closed session loses little.
+
+When the run ends, replace the bookmark: if fixes follow, write a `quick-fix`
+handoff to `.plans/next.md` and print the `Next chat:` line. Otherwise move
+`.plans/next-parked.md` back to `.plans/next.md` if it exists, or delete
+`.plans/next.md`.
+
 ## Modes
 
 ### Mode A — Surface & Scanners (Setup)

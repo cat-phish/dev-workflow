@@ -24,8 +24,20 @@ skeleton (see `cycle-plan`).
    `~/code/<name>`). If the directory holds a fresh `wf init` scaffold
    (`.workflow.toml` exists and `docs/architecture.md` still shows the
    template's `*(...)*` placeholders), keep it and skip `wf init` in Step 4.
-   If it holds anything else, stop and suggest `wf adopt <dir>`. Create
-   nothing until Step 3.
+   A directory holding only `.git/` and `.plans/` from an earlier brainstorm
+   is yours: read `.plans/brainstorm-notes.md` and resume from it. If it holds
+   anything else, stop and suggest `wf adopt <dir>`.
+   - **Bookmark the brainstorm.** Once the directory is agreed, create it if
+     needed, run `git init -b dev` there, and follow the in-progress bookmark
+     rule in the global rules (check for an existing bookmark first). Write
+     `<dir>/.plans/next.md` with
+     `Last completed: brainstorm started (<project name>)`,
+     `Next skill: brainstorm`, the full output of `wf models deep`,
+     `Plan mode: No`, `Prompt: Use the brainstorm skill to continue
+     <project name> in <dir>; answers so far are in .plans/brainstorm-notes.md.`,
+     `Read first: .plans/brainstorm-notes.md`, and
+     `Waiting on: user answers`. This makes the project show on the
+     dev-dashboard. Create nothing else until Step 3.
 1. **Interview about the idea.** Ask short rounds of 3–5 questions. Give a
    default answer whenever one is reasonable. Cover:
    - The problem, who uses it, and how often.
@@ -39,6 +51,9 @@ skeleton (see `cycle-plan`).
    - Non-goals.
    Stop interviewing once you can name the v1 features and the runtime
    environment. Detailed feature design belongs in `grill`.
+   After each round, append the settled answers to
+   `<dir>/.plans/brainstorm-notes.md` so a closed session loses little.
+   Record the stack choice there too once Step 2 settles it.
 2. **Recommend a stack.** Check which stacks the user already runs by reading
    the `stack` line in `~/code/*/.workflow.toml`. Unless the idea needs
    something else, prefer a stack the user already knows. Present 2–3 options
@@ -60,8 +75,8 @@ skeleton (see `cycle-plan`).
 4. **Create the repo.**
    ```bash
    wf init <dir> --stack <template> --manual-test-target <local-dev|testing-branch>
-   cd <dir> && git init -b dev
    ```
+   (`git init` already ran in Step 0.)
 5. **Fill in the docs.** Write only what was decided. Mark open points
    `TBD (grill)` instead of guessing.
    - `AGENTS.md`: replace the `Stack:` line with the exact frameworks and
@@ -82,7 +97,8 @@ skeleton (see `cycle-plan`).
    installed; otherwise, say it was skipped. Run `wf doctor <dir>`. Then show
    `git status --short` and make the first commit on `dev`:
    `git add -A && git commit -m "chore: initial workflow scaffold"`.
-8. **Hand off to `grill`.** Save `.plans/next.md` in the new repo (per the
+8. **Hand off to `grill`.** Delete `.plans/brainstorm-notes.md` (its content
+   now lives in the docs). Overwrite `.plans/next.md` in the new repo (per the
    `next` skill format) with `Next skill: grill`, the full output of
    `wf models deep`, `Plan mode: No`,
    `Read first: docs/architecture.md, docs/adr/001-stack.md, BACKLOG.md`, and

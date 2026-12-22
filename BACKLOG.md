@@ -26,6 +26,7 @@ Append here instead of expanding an in-progress PR.
 ## Questions
 
 ## Done
+- B-003 [bug] [medium] (2026-12-21, from quick-fix) Quick fix: `brainstorm`, `quick-fix`, and `security-audit` write no `.plans/` state until they finish, so the dashboard shows the project as idle and a closed session leaves no reminder; also nothing stops a new skill from overwriting an unfinished task's bookmark -> fixed 2026-12-21
 - B-002 [bug] [medium] (2026-12-21, from grill) Quick fix: the dev-dashboard shows a project as idle while a grill session is running, because `grill` writes no `.plans/` state file until its handoff at the end -> fixed 2026-12-21
   - `dev-dashboard` `readStage` (`project-plans.js`) reads only `.plans/next.md`, then `handoff.md`, then `cycle-current.md`. A grill in progress has none of these.
   - Proposed fix: in `skills/grill/SKILL.md` Step 0, once the queue is agreed, write `.plans/next.md` with `Next skill: grill`, `Last completed: grill started (<features>)` and `Waiting on: user answers`; Step 4 overwrites it with the `spec-author` handoff.

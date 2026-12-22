@@ -1,5 +1,15 @@
 # Workflow changes
 
+- In-progress bookmarks: `brainstorm`, `quick-fix`, and `security-audit` now
+  write `.plans/next.md` as soon as their scope is agreed (like `grill`), so
+  the dev-dashboard shows them as active and `next` can resume them after a
+  closed session or a model switch. Before writing it, each skill checks for
+  an existing bookmark naming another task and asks whether to resume it or
+  park it in `.plans/next-parked.md`; the parked bookmark returns when the
+  current task finishes. `brainstorm` now creates the project folder and runs
+  `git init` at Step 0, and saves interview answers to
+  `.plans/brainstorm-notes.md` after each round.
+
 - `grill` now writes `.plans/next.md` (`Next skill: grill`,
   `Waiting on: user answers`) as soon as the grill queue is agreed. The
   dev-dashboard shows the project as grilling instead of idle, and `next`

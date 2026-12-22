@@ -20,6 +20,12 @@ features or multi-file redesigns.
 1. **Start clean on `dev`.** Commit straight to `dev` for trivial 1-commit
    fixes, or create a short-lived local branch `fix/<short-slug>` off `dev` if
    the fix may take several iterations.
+   Then follow the in-progress bookmark rule in the global rules (check for
+   an existing bookmark first) and write `.plans/next.md` with
+   `Last completed: quick-fix started (<B-NNN or one-line summary>)`,
+   `Next skill: quick-fix`, the full output of `wf models standard`,
+   `Plan mode: No`, `Prompt: Use the quick-fix skill for <B-NNN or summary>;
+   resume on branch <branch>.`, and `Waiting on: none`.
 2. **Diagnose before editing.** Locate the root cause by reading only the
    relevant code paths. Explain the root cause in 2–3 sentences before changing
    code.
@@ -38,6 +44,8 @@ features or multi-file redesigns.
    fix came from a backlog entry, move that entry to **Done** with
    `-> fixed YYYY-MM-DD` in the same commit. Commit cleanly (user identity only). If you used a local branch, merge it locally
    back into `dev` and delete the branch once green—do not open a GitHub PR.
+   Remove the in-progress bookmark: move `.plans/next-parked.md` back to
+   `.plans/next.md` if it exists, otherwise delete `.plans/next.md`.
    Do **not** create `.plans/cycle-current.md` or schedule a `slop-audit` after
    a `quick-fix` (for a Cooldown cleanup PR, update `.plans/next.md` and print
    a `Next chat:` prompt for `retro` with `wf models standard` and `/plan: No`).

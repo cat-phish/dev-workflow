@@ -32,8 +32,9 @@ chat, then hand all of them off together to a single fresh `spec-author` chat.
    - **Resuming an unfinished grill:** if `.plans/next.md` says
      `Next skill: grill`, read `.plans/grill-notes.md` and skip features that
      already have a section there. Confirm the remaining queue.
-   - **Bookmark the grill in progress.** Once the queue is agreed, write
-     `.plans/next.md` (per the `next` skill fields) with
+   - **Bookmark the grill in progress.** Once the queue is agreed, follow
+     the in-progress bookmark rule in the global rules (check for an
+     existing bookmark first), then write `.plans/next.md` with
      `Last completed: grill started (<Feature 1>, <Feature 2>, ...)`,
      `Next skill: grill`, the full output of `wf models deep`,
      `Plan mode: No`,

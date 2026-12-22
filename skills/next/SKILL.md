@@ -60,6 +60,8 @@ step without copy-pasting prompts or digging through old chat history.
      the gate is now cleared or still waiting.
    - If the current git branch or uncommitted changes conflict with the
      bookmark, call that out clearly.
+   - If `.plans/next-parked.md` exists, mention its `Last completed` line in
+     the recap: that task was parked and returns when the current one ends.
    - If a `release-promote` bookmark names a testing branch or environment,
      check it against the test target rules in that skill and correct stale
      release instructions.
