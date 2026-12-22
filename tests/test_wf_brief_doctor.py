@@ -348,8 +348,62 @@ class TestBriefModel(unittest.TestCase):
                 self.assertFalse(any(entry.startswith("Write") for entry in allowed))
                 for forbidden in ("commit", "checkout", "push", "reset", "add", "clean"):
                     self.assertFalse(any(forbidden in entry for entry in allowed))
-                self.assertEqual(command[command.index("--max-turns") + 1], "25")
-                self.assertIn("open-findings.md", command[command.index("-p") + 1])
+                self.assertEqual(command[command.index("--max-turns") + 1], "40")
+                prompt = command[command.index("-p") + 1]
+                self.assertIn("open-findings.md", prompt)
+                self.assertIn("Batch read-only checks", prompt)
+
+    def test_max_turns_after_mark_done_counts_as_success(self) -> None:
+        # The harness can hit --max-turns on its closing reply after the brief is
+        # written and `wf brief --mark-done` already ran (2026-12-22 run).
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            target = root / "brief.md"
+            state = {"last_run": "2026-12-21T12:04:00Z"}
+
+            def finished_then_hit_max_turns(*_args: object, **_kwargs: object) -> subprocess.CompletedProcess:
+                target.write_text("# Daily Brief\n", encoding="utf-8")
+                state["last_run"] = "2026-12-22T12:02:04Z"
+                return subprocess.CompletedProcess([], 1, stdout="Error: Reached max turns (25)\n", stderr="")
+
+            argv = ["wf", "brief", "--run", "--harness", "claude"]
+            with (
+                mock.patch.object(sys, "argv", argv),
+                mock.patch.object(wf, "CODE_ROOT", root),
+                mock.patch.object(wf, "init_briefs_dir"),
+                mock.patch.object(wf, "load_brief_state", side_effect=lambda: dict(state)),
+                mock.patch.object(wf, "discover_changed_repos", return_value=[{"name": "demo", "branch": "dev"}]),
+                mock.patch.object(wf, "brief_target_path", return_value=target),
+                mock.patch.object(wf.tempfile, "gettempdir", return_value=tmp),
+                mock.patch.object(wf.subprocess, "run", side_effect=finished_then_hit_max_turns),
+                redirect_stdout(io.StringIO()),
+            ):
+                self.assertEqual(wf.main(), 0)
+            self.assertEqual(target.read_text(encoding="utf-8"), "# Daily Brief\n")
+
+    def test_max_turns_before_mark_done_still_records_failure(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            target = root / "brief.md"
+
+            def wrote_brief_only(*_args: object, **_kwargs: object) -> subprocess.CompletedProcess:
+                target.write_text("# Daily Brief\n", encoding="utf-8")
+                return subprocess.CompletedProcess([], 1, stdout="Error: Reached max turns (40)\n", stderr="")
+
+            argv = ["wf", "brief", "--run", "--harness", "claude"]
+            with (
+                mock.patch.object(sys, "argv", argv),
+                mock.patch.object(wf, "CODE_ROOT", root),
+                mock.patch.object(wf, "init_briefs_dir"),
+                mock.patch.object(wf, "load_brief_state", return_value={"last_run": "2026-12-21T12:04:00Z"}),
+                mock.patch.object(wf, "discover_changed_repos", return_value=[{"name": "demo", "branch": "dev"}]),
+                mock.patch.object(wf, "brief_target_path", return_value=target),
+                mock.patch.object(wf.tempfile, "gettempdir", return_value=tmp),
+                mock.patch.object(wf.subprocess, "run", side_effect=wrote_brief_only),
+                redirect_stdout(io.StringIO()),
+            ):
+                self.assertEqual(wf.main(), 1)
+            self.assertIn("## Run Error", target.read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":

@@ -1366,7 +1366,11 @@ def cmd_brief(args: argparse.Namespace) -> int:
                 f"write a plain-language brief (under 200 lines, junior-dev readable, including `- **Model:** {args.harness} / {reported_model}` near the top) to {target}, "
                 f"update the bounded open-findings inbox at {open_findings}, "
                 "use that inbox as the only carry-over and skip older brief files and plan prompts, "
-                "and finish by running `wf brief --mark-done`. Never edit project code."
+                "and finish by running `wf brief --mark-done`. Never edit project code. "
+                f"Turn budget ({args.max_turns} max): Batch read-only checks, several independent "
+                "`git` commands or file reads per turn; stop investigating by about two-thirds of the budget "
+                "and keep the last turns for writing both files and `wf brief --mark-done`; "
+                "after `--mark-done`, reply with a short summary and no more tool calls."
             )
             if args.harness == "claude":
                 cmd = [
@@ -1400,6 +1404,7 @@ def cmd_brief(args: argparse.Namespace) -> int:
 
             target.parent.mkdir(parents=True, exist_ok=True)
             pre_mtime = target.stat().st_mtime if target.is_file() else 0.0
+            pre_last_run = state.get("last_run")
             log("Running: " + " ".join(cmd[:6]) + " ...")
             try:
                 proc = subprocess.run(
@@ -1415,6 +1420,12 @@ def cmd_brief(args: argparse.Namespace) -> int:
                     print(combined)
                 post_mtime = target.stat().st_mtime if target.is_file() else 0.0
                 wrote_brief = target.is_file() and post_mtime > pre_mtime and target.stat().st_size > 0
+                if wrote_brief and load_brief_state().get("last_run") != pre_last_run:
+                    # The brief and `--mark-done` finished; a non-zero exit here is a late
+                    # error such as `--max-turns` on the closing reply, so keep the brief clean.
+                    if proc.returncode != 0:
+                        log(f"Harness exited with code {proc.returncode} after writing the brief and running --mark-done; treating as success.")
+                    return 0
                 if proc.returncode != 0 or not wrote_brief:
                     reason, action = classify_brief_error(combined, proc.returncode, timed_out=False)
                     write_brief_failure(target, args.harness, reported_model, changed, reason, action, combined)
@@ -1963,7 +1974,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_brief.add_argument("--run", action="store_true", help="Run bounded brief via Claude or Codex")
     p_brief.add_argument("--dry-run", action="store_true", help="Check idle guard and print command without invoking harness")
     p_brief.add_argument("--harness", choices=("claude", "codex"), default=os.environ.get("WF_BRIEF_HARNESS", "claude"))
-    p_brief.add_argument("--max-turns", type=int, default=int(os.environ.get("WF_BRIEF_MAX_TURNS", "25")))
+    p_brief.add_argument("--max-turns", type=int, default=int(os.environ.get("WF_BRIEF_MAX_TURNS", "40")))
     p_brief.add_argument("--model", default=os.environ.get("WF_BRIEF_MODEL") or None,
                          help="Model override (defaults to WF_BRIEF_MODEL, then opus for Claude or the Codex configuration)")
     p_brief.add_argument("--effort", choices=("low", "medium", "high", "xhigh", "max"),

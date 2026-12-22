@@ -56,7 +56,7 @@ systemctl --user daemon-reload
 ```
 
 The refreshed service drops the old service-wide Sonnet override, which could
-otherwise be passed to Codex, raises `WF_BRIEF_MAX_TURNS` to `25` to give
+otherwise be passed to Codex, raises `WF_BRIEF_MAX_TURNS` to `40` to give
 headroom for reading diffs and updating `~/code/briefs/docs/open-findings.md`,
 and sets `WF_BRIEF_MAX_IDLE_DAYS=3` (`--max-idle-days 3`). With that setting,
 the scheduled check still runs every day, but it exits before starting a model

@@ -1,5 +1,16 @@
 # Workflow changes
 
+- `wf brief --run` now treats a run as successful when the brief file was
+  written and `wf brief --mark-done` already ran, even if the harness exits
+  with an error afterward (for example `Error: Reached max turns` on its
+  closing reply). Before, it appended a wrong "Run Error" section to the
+  finished brief and failed the systemd unit. The default turn cap
+  (`WF_BRIEF_MAX_TURNS`) rises from 25 to 40, and the brief prompt and
+  `daily-brief` skill now ask the agent to batch read-only checks and keep the
+  last turns for writing and `--mark-done`. Refresh the installed unit with
+  `cp deploy/wf-daily-brief.service ~/.config/systemd/user/` and
+  `systemctl --user daemon-reload`.
+
 - `pr-implement` now sets a finished PR's status to plain `done`, never
   `done (<commit>)`, so every cycle file uses the same four status values.
 - `wf completion zsh` prints a zsh tab-completion function for `wf`

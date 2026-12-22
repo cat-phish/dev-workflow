@@ -77,3 +77,9 @@ against project repos and strictly bounded to protect subscription usage.
    - Keep the file under **20 items / 80 lines** total.
 5. **Update state.** Only after both files are saved, run:
    `wf brief --mark-done`
+
+**Turn budget.** Scheduled runs pass `--max-turns` (default 40). Batch
+read-only checks: run several independent `git` commands or file reads in one
+turn. Stop investigating by about two-thirds of the budget and keep the last
+turns for steps 3–5. After `--mark-done`, reply with a short summary and make no
+more tool calls.
