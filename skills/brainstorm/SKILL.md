@@ -24,12 +24,14 @@ skeleton (see `cycle-plan`).
    `~/code/<name>`). If the directory holds a fresh `wf init` scaffold
    (`.workflow.toml` exists and `docs/architecture.md` still shows the
    template's `*(...)*` placeholders), keep it and skip `wf init` in Step 4.
-   A directory holding only `.git/` and `.plans/` from an earlier brainstorm
-   is yours: read `.plans/brainstorm-notes.md` and resume from it. If it holds
-   anything else, stop and suggest `wf adopt <dir>`.
+   A directory holding only `.git/`, `.gitignore`, and `.plans/` from an
+   earlier brainstorm is yours: read `.plans/brainstorm-notes.md` and resume
+   from it. If it holds anything else, stop and suggest `wf adopt <dir>`.
    - **Bookmark the brainstorm.** Once the directory is agreed, create it if
-     needed, run `git init -b dev` there, and follow the in-progress bookmark
-     rule in the global rules (check for an existing bookmark first). Write
+     needed, run `git init -b dev` there, write a `.gitignore` containing
+     `.plans/` (`wf init` keeps it and adds its own lines), and follow the
+     in-progress bookmark rule in the global rules (check for an existing
+     bookmark first). Write
      `<dir>/.plans/next.md` with
      `Last completed: brainstorm started (<project name>)`,
      `Next skill: brainstorm`, the full output of `wf models deep`,

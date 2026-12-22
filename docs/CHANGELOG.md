@@ -6,8 +6,8 @@
   closed session or a model switch. Before writing it, each skill checks for
   an existing bookmark naming another task and asks whether to resume it or
   park it in `.plans/next-parked.md`; the parked bookmark returns when the
-  current task finishes. `brainstorm` now creates the project folder and runs
-  `git init` at Step 0, and saves interview answers to
+  current task finishes. `brainstorm` now creates the project folder, runs
+  `git init`, and writes a `.gitignore` with `.plans/` at Step 0, and saves interview answers to
   `.plans/brainstorm-notes.md` after each round.
 
 - `grill` now writes `.plans/next.md` (`Next skill: grill`,
