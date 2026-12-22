@@ -1,5 +1,11 @@
 # Workflow changes
 
+- `grill` now writes `.plans/next.md` (`Next skill: grill`,
+  `Waiting on: user answers`) as soon as the grill queue is agreed. The
+  dev-dashboard shows the project as grilling instead of idle, and `next`
+  resumes an unfinished grill, skipping features already in
+  `.plans/grill-notes.md`.
+
 - Upgraded `wf brief --run` to default to Claude `opus` at `high` effort
   (`--effort` / `WF_BRIEF_EFFORT`) with a 15-minute timeout, passing `--effort`
   to Claude Code (and `-c model_reasoning_effort=...` to Codex when set),

@@ -29,6 +29,18 @@ chat, then hand all of them off together to a single fresh `spec-author` chat.
    - **Explicit feature(s) provided:** Confirm the list and order.
    - If more than ~4 unrelated features are selected, suggest splitting into
      two grill sessions so context stays sharp. Do **not** start coding.
+   - **Resuming an unfinished grill:** if `.plans/next.md` says
+     `Next skill: grill`, read `.plans/grill-notes.md` and skip features that
+     already have a section there. Confirm the remaining queue.
+   - **Bookmark the grill in progress.** Once the queue is agreed, write
+     `.plans/next.md` (per the `next` skill fields) with
+     `Last completed: grill started (<Feature 1>, <Feature 2>, ...)`,
+     `Next skill: grill`, the full output of `wf models deep`,
+     `Plan mode: No`,
+     `Prompt: Use the grill skill to continue grilling <Feature 1>, <Feature 2>, ...; settled features are in .plans/grill-notes.md.`,
+     `Read first: .plans/grill-notes.md`, and `Waiting on: user answers`.
+     This lets the dashboard show the grill as active and lets `next` resume
+     an unfinished grill. Step 4 overwrites it with the `spec-author` handoff.
 1. **Read before asking.** Inspect `docs/architecture.md`, `docs/glossary.md`,
    existing `docs/adr/` entries, and only the code files directly involved for
    the current feature. Never ask the user anything the codebase already
