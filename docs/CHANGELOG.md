@@ -1,5 +1,8 @@
 # Workflow changes
 
+- `wf completion zsh` prints a zsh tab-completion function for `wf`
+  subcommands and flags. Load it after `compinit` with
+  `source <(wf completion zsh)`.
 - When a step needs plan mode, its pasted prompt now starts with `/plan `.
   Claude Code, Codex (0.94+), and Antigravity all switch to plan mode from it,
   so you no longer have to turn it on by hand. `wf next` adds the prefix too.

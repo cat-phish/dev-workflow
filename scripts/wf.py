@@ -1854,7 +1854,61 @@ def cmd_next(args: argparse.Namespace) -> int:
     return 0
 
 
-def main() -> int:
+def _zsh_quote(text: str | None) -> str:
+    """Make help text safe inside a single-quoted _arguments/_describe spec."""
+    text = (text or "").replace("[", "(").replace("]", ")").replace(":", "\\:")
+    return text.replace("'", "'\\''")
+
+
+def _zsh_arg_spec(action: argparse.Action) -> str | None:
+    if action.help == argparse.SUPPRESS:
+        return None
+    name = action.dest
+    values = f"({' '.join(map(str, action.choices))})" if action.choices else ("_files -/" if name == "dir" else " ")
+    if not action.option_strings:
+        colon = "::" if action.nargs == "?" else ":"
+        return f"'{colon}{name}:{values}'"
+    help_text = _zsh_quote(action.help)
+    if action.nargs == 0:
+        return " ".join(f"'{opt}[{help_text}]'" for opt in action.option_strings)
+    return " ".join(f"'{opt}=[{help_text}]:{name}:{values}'" for opt in action.option_strings)
+
+
+def zsh_completion(parser: argparse.ArgumentParser) -> str:
+    """Build a zsh `_wf` completion function from the argparse tree."""
+    sub = next(a for a in parser._actions if isinstance(a, argparse._SubParsersAction))
+    helps = {c.dest: c.help for c in sub._choices_actions}
+    cmds = " ".join(f"'{name}:{_zsh_quote(helps.get(name))}'" for name in sub.choices)
+    cases = []
+    for name, sp in sub.choices.items():
+        specs = " ".join(filter(None, map(_zsh_arg_spec, sp._actions)))
+        cases.append(f"        {name}) _arguments {specs} ;;")
+    body = "\n".join(cases)
+    return f"""#compdef wf
+_wf() {{
+  local line state
+  _arguments -C '1: :->cmd' '*:: :->args'
+  case $state in
+    cmd)
+      local -a cmds
+      cmds=({cmds})
+      _describe command cmds ;;
+    args)
+      case $line[1] in
+{body}
+      esac ;;
+  esac
+}}
+compdef _wf wf
+"""
+
+
+def cmd_completion(args: argparse.Namespace) -> int:
+    print(zsh_completion(build_parser()), end="")
+    return 0
+
+
+def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="wf", description="dev-workflow management CLI")
     sub = parser.add_subparsers(dest="cmd", required=True)
 
@@ -1923,7 +1977,14 @@ def main() -> int:
                          help="Hard timeout for the headless harness run")
     p_brief.set_defaults(func=cmd_brief)
 
-    args = parser.parse_args()
+    p_comp = sub.add_parser("completion", help="Print a shell completion script (zsh)")
+    p_comp.add_argument("shell", choices=("zsh",))
+    p_comp.set_defaults(func=cmd_completion)
+    return parser
+
+
+def main() -> int:
+    args = build_parser().parse_args()
     return args.func(args)
 
 
