@@ -3,7 +3,7 @@ name: release-promote
 description: >-
   Close a cycle by promoting dev to testing (local smoke test and QA
   checklist), or, only when the user asks, release to main (with or without a
-  testing branch).
+  testing branch) or ship an urgent hotfix straight to main.
 ---
 
 # Release Promote
@@ -17,7 +17,8 @@ long-term and spans many cycles: unticked checklist items never block closing a
 cycle or starting the next one.
 
 **Mode 2 runs only when the user asks to release to `main`.** Never suggest it,
-save it in `.plans/next.md`, or print it as a `Next chat:` step.
+save it in `.plans/next.md`, or print it as a `Next chat:` step. The same
+applies to **Hotfix to `main`**.
 
 ## Resolve the Repo's Manual Test Target
 
@@ -106,3 +107,35 @@ longer range keeps Mode 2 from releasing the feature without its fix.
    tags), and exact merge/push commands—or merge `dev` into `main` locally if
    asked. Skip `docs/testing-checklist.md`, and remove `.plans/next.md` (and
    any stale `.plans/handoff.md`) once promotion finishes.
+
+## Hotfix to `main` (only when asked)
+
+A one-off fix for an urgent bug on `main` that cannot wait for the next
+release. It works with any manual test target and changes nothing about how
+the repo is set up: `dev`, `testing`, and the checklist carry on as before.
+
+1. **Branch from `main`:** `git switch -c hotfix/<slug> main`.
+2. **Fix like `quick-fix`:** reproduce with a failing test, apply the smallest
+   fix, and run full checks (all tests, builds, linters) on the branch. Fix only
+   the reported bug; anything else goes to `BACKLOG.md`. If the repo stores its
+   version in a file (for example `package.json`), bump the patch version in
+   the same branch.
+3. **Brief local check:** give the user 1–3 steps to confirm the fix on the
+   hotfix branch and **pause for their OK** unless they say they already tested.
+4. **Merge into `main`:** show the commands, or run them if asked:
+   `git switch main && git merge --no-ff hotfix/<slug>`, then tag the next patch
+   version (`vX.Y.Z` -> `vX.Y.(Z+1)`) or today's `YYYY.MM.DD` date, per repo
+   convention. Show the push command (`git push origin main <tag>`); run it
+   only if asked.
+5. **Merge `main` back into `dev`:** `git switch dev && git merge main`. If
+   `dev` has changed the same code, keep `dev`'s version with the fix applied,
+   and make sure the new regression test passes on `dev`. Run full checks.
+   With a testing branch, the fix reaches `testing` at the next Mode 1.
+6. **Docs on `dev`:** add a `docs/CHANGELOG.md` entry (agent draft only; never
+   edit root `CHANGELOG.md`). With a testing branch, add one `- [ ]` item to the
+   "already on `main`" section of `docs/testing-checklist.md`, ending with
+   `(hotfix <sha>, YYYY-MM-DD)`, so the user can confirm the fix in production.
+   If the bug came from a backlog entry, move it to **Done** with
+   `-> fixed YYYY-MM-DD`. Commit on `dev`.
+7. **Clean up:** delete `hotfix/<slug>`, and remove `.plans/next.md` (and any
+   stale `.plans/handoff.md`) if this hotfix wrote one.

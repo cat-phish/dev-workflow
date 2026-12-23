@@ -1,5 +1,13 @@
 # Workflow changes
 
+- `release-promote` has a new **Hotfix to `main`** section for an urgent bug
+  that cannot wait for the next release. It runs only when you ask and does
+  not change the repo's setup. The agent branches `hotfix/<slug>` from `main`,
+  fixes the bug with a regression test, merges it into `main` with a patch tag
+  (for example `v0.1.0` -> `v0.1.1`), then merges `main` back into `dev`. With
+  a testing branch, it also adds a check to the checklist's "already on
+  `main`" section.
+
 - `docs/testing-checklist.md` has two new markers. `- [~] … — waived:
   <reason>` means you chose not to test an item; it no longer blocks a
   `testing -> main` release, and `release-promote` lists waived items
