@@ -33,6 +33,26 @@ choosing a branch range or preparing a release prompt.
   `refs/remotes/origin/testing` with `git show-ref --verify`. Use Modes 1 and 2
   if either ref exists. Otherwise use Mode 3.
 
+## Checklist Markers
+
+Items in `docs/testing-checklist.md` use four markers:
+
+- `- [ ]` not tested yet. Blocks the merge point.
+- `- [x]` passed.
+- `- [~]` waived: the user chose not to test it, for example because the setup
+  is too costly. Write the reason at the end: `— waived: <reason>`. Counts as
+  ticked for the merge point. Only the user waives an item; never waive one on
+  your own.
+- `- [!]` failed. Write what happened and the backlog id at the end:
+  `— failed: <what happened> (B-NNN)`. Blocks the merge point like `- [ ]`.
+  When the user reports a failure, mark the item, add a `[bug]` backlog entry,
+  and fix it with `quick-fix`.
+
+When the fix for a `- [!]` item reaches `testing`, change it back to `- [ ]`,
+keep the failure note, and extend its trailing reference to end at the fix
+commit: `(<first>..<fix sha>, YYYY-MM-DD)`. Do not add a separate item. The
+longer range keeps Mode 2 from releasing the feature without its fix.
+
 ## Mode 1 — Promote `dev` to `testing`
 1. **Run full checks on `dev`** (all tests, builds, linters, `spec.py lint`).
    Never push `testing` on a red suite.
@@ -59,14 +79,16 @@ choosing a branch range or preparing a release prompt.
 
 ## Mode 2 — Promote `testing` to `main` (only when asked)
 1. **Find safe merge point:** Read `docs/testing-checklist.md` (excluding any
-   "already on `main`" section). Locate the **oldest unticked `- [ ]` item**.
+   "already on `main`" section). Locate the **oldest blocking item**: the
+   oldest `- [ ]` or `- [!]` item. `- [x]` and `- [~]` items do not block.
    - The merge point is the commit immediately before that item's first commit.
-   - If that commit lands inside a ticked item's range, step back to just before
-     that ticked item's first commit so no feature merges halfway.
-   - Never cherry-pick across unticked items.
-2. **Verify and show release steps:** Show the exact commit SHA, included items,
-   and proposed tag (`vX.Y.Z` or `YYYY.MM.DD` per repo convention), create the
-   release branch/PR if asked, and after merge prune the shipped items from
+   - If that commit lands inside a ticked or waived item's range, step back to
+     just before that item's first commit so no feature merges halfway.
+   - Never cherry-pick across blocking items.
+2. **Verify and show release steps:** Show the exact commit SHA, included items
+   (list waived `- [~]` items separately with their reasons, so the user sees
+   what ships untested), and proposed tag (`vX.Y.Z` or `YYYY.MM.DD` per repo
+   convention), create the release branch/PR if asked, and after merge prune the shipped items from
    `docs/testing-checklist.md` and remove `.plans/next.md` (and any stale
    `.plans/handoff.md`) if present.
 

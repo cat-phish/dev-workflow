@@ -40,7 +40,9 @@ features or multi-file redesigns.
    passes.
 6. **Docs & commit.** Update `docs/CHANGELOG.md` if user-facing (never edit
    root `README.md` or `CHANGELOG.md`). If the user wants this on `testing`
-   immediately, add one unticked QA item to `docs/testing-checklist.md`. If the
+   immediately, add one unticked QA item to `docs/testing-checklist.md`; if the
+   fix is for a failed `- [!]` item, reopen that item instead, as the
+   `release-promote` skill's Checklist Markers section describes. If the
    fix came from a backlog entry, move that entry to **Done** with
    `-> fixed YYYY-MM-DD` in the same commit. Commit cleanly (user identity only). If you used a local branch, merge it locally
    back into `dev` and delete the branch once green—do not open a GitHub PR.

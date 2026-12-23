@@ -1,5 +1,15 @@
 # Workflow changes
 
+- `docs/testing-checklist.md` has two new markers. `- [~] … — waived:
+  <reason>` means you chose not to test an item; it no longer blocks a
+  `testing -> main` release, and `release-promote` lists waived items
+  separately when it shows what ships. `- [!] … — failed: <what happened>
+  (B-NNN)` means the item failed; it blocks the release like an unticked item.
+  When the fix reaches `testing`, the item goes back to `- [ ]` with its commit
+  range extended to the fix commit, so a release cannot include the feature
+  without its fix. `quick-fix` reopens the failed item instead of adding a new
+  one.
+
 - `wf brief --run` now treats a run as successful when the brief file was
   written and `wf brief --mark-done` already ran, even if the harness exits
   with an error afterward (for example `Error: Reached max turns` on its
