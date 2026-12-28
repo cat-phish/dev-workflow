@@ -30,6 +30,9 @@ feature) in one chat.
    - Set `Status: Draft`. **Only the human moves a spec to `Approved`.**
    - Write numbered, testable behaviors (`<NAME>-1: ...`) with concrete inputs,
      outputs, and error cases.
+   - If the feature talks to a device or an outside service, say what happens
+     when it fails, when it never answers, and when it connects but sends
+     nothing. Give each wait a time limit.
    - Include `Interfaces`, `Security & safety`, `Non-goals`, `Open questions`,
      and `Tasks`.
    - Use plain, concrete language a junior developer can read without guessing.
