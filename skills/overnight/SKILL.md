@@ -3,7 +3,7 @@ name: overnight
 description: >-
   Prepare and start an unattended run of the current cycle's open PRs with
   `wf overnight`: settle open questions first, check the machine, then run one
-  fresh Claude Code session per PR until a chosen PR or the slop-audit. Also
+  fresh Claude Code or Codex session per PR until a chosen PR or the slop-audit. Also
   reviews the result the next morning. Use when the user says "run this
   overnight", "overnight run", "run the cycle while I sleep", or "how did the
   overnight run go".
@@ -12,11 +12,12 @@ description: >-
 # Overnight
 
 `wf overnight` runs the open PRs in `.plans/cycle-current.md` one after another.
-Each PR gets its own fresh `claude -p` session, so the context stays small. This
+Each PR gets its own fresh Claude Code or Codex session, so the context stays small. This
 skill does the part that needs the user: everything that would otherwise stop the
 run at 2 a.m.
 
-Start a run only when the user asks for one. It runs on Claude Code only.
+Start a run only when the user asks for one. This skill can be started from any harness;
+the harness that runs the PRs is a separate choice.
 
 ## What the runner does
 
@@ -26,7 +27,7 @@ Start a run only when the user asks for one. It runs on Claude Code only.
 - It checks each PR itself: status `done`, merged into `dev`, clean tree, and the
   `--check` command passes. An unfinished PR gets up to 3 sessions, then the run
   stops, because later PRs build on it.
-- It turns pushing off, runs in auto permission mode, waits out usage limits, and
+- It turns pushing off, uses the harness's automatic approvals, waits out usage limits, and
   stops when the disk is nearly full.
 - It writes to `.plans/overnight/`: `report.md`, `decisions.md`, one log per
   session, and `BLOCKED.md` when it needs an answer.
@@ -34,21 +35,26 @@ Start a run only when the user asks for one. It runs on Claude Code only.
 ## Before the run
 
 1. **Pick the range.** Agree on the last PR and whether to end with `slop-audit`.
-   `--audit` runs it with Codex, because Claude wrote the code and another provider
-   notices different things. `--audit claude,codex` adds one by Claude.
    Suggest stopping at a checkpoint the plan already names.
-2. **Clear up questions.** Read the plan's header and every PR block in range. Look
+2. **Ask who does what.** Always ask both before a run, even if the last run used the
+   same setup. Use the harness's question tool if it has one:
+   - **Who implements the PRs?** Claude Code (Opus) or Codex. Antigravity can't yet:
+     its unattended mode got stuck on commits. Add `--harness` and `--model`.
+   - **Who runs the slop-audit?** Codex, Antigravity (Gemini 4 Carbon), Claude Code, or
+     several. Recommend a provider that didn't write the code. Suggest two for a big or
+     risky cycle. Add `--audit <names>`, such as `--audit codex,antigravity`.
+3. **Clear up questions.** Read the plan's header and every PR block in range. Look
    for "ask the user", "settle", open points, dependencies to install, spec gaps,
    and `/plan` Yes. Ask the user everything in one message, with a recommendation
    for each. Write the answers into the spec and the plan, so a fresh session finds
    them. Commit the spec changes to `dev`.
-3. **Check the machine.**
+4. **Check the machine.**
    - `dev` is checked out and clean, and the `--check` command passes now.
    - The services the tests need are running.
    - There is enough free disk. Offer to clear caches; don't delete anything
      without a yes.
    - The machine stays awake.
-4. **Show the plan.** Run `wf overnight --dry-run` with the final options. Tell the
+5. **Show the plan.** Run `wf overnight --dry-run` with the final options. Tell the
    user the range, the model, and what they must do in the morning.
 
 ## Start it
@@ -57,10 +63,14 @@ Run this from the repo as a background task of this chat (Bash with
 `run_in_background`). Don't start tmux or another multiplexer.
 
 ```sh
-wf overnight --until <N> --audit --check '<lint and test command>'
+wf overnight --until <N> --harness <claude|codex> --audit <names> --check '<lint and test command>'
 ```
 
 The chat has to stay open until the run ends. Tell the user that.
+
+From Codex or Antigravity, run it outside the sandbox, because the sessions it starts
+need the network and Git. If the harness can't keep a background command running, give
+the user the command to run in a terminal of their own.
 
 ## Report progress in the chat
 
@@ -94,7 +104,7 @@ unattended. When the run itself ends, do "The next morning" below.
 - **Stop after the current session:** `touch .plans/overnight/STOP`.
 
 While it runs, don't edit files, switch branches or start another agent in that
-repo.
+repo. Heavy work elsewhere on the machine can make its tests time out.
 
 ## The next morning
 
@@ -105,7 +115,7 @@ repo.
    change later.
 3. After an answer to `BLOCKED.md`, write it into the spec or plan, delete the file,
    and offer to start the run again. It continues at the first open PR.
-4. With two audits, compare them: findings both have, then those only one has, each
+4. With more than one audit, compare them: shared findings, then those only one has, each
    checked against the code. Put them in one `YYYY-MM-DD-cycle-audit.md` with one
    **Fix now** list and one backlog list, so there is still a single Cooldown pass.
 5. List what was left for the user: rebuilding containers, trying the changes, and

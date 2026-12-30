@@ -100,15 +100,16 @@ re-raise)` in `~/code/briefs/docs/open-findings.md`.
 ## Overnight runs
 
 `wf overnight` runs the open PRs in `.plans/cycle-current.md` one after another,
-each in a fresh Claude Code session in auto permission mode. Say `Use the overnight
+each in a fresh Claude Code or Codex session that approves its own safe steps. Say `Use the overnight
 skill` to prepare one: it asks the open questions first, so they don't stop the run.
 
 | Option | What it does |
 | --- | --- |
 | `--until N` | Stop after PR N. Without it, all open PRs run. |
-| `--audit` | End with a `slop-audit` by Codex, a different provider than the one that wrote the code. `--audit claude,codex` runs one with each. |
+| `--harness` | What implements the PRs: `claude` (default) or `codex`. |
+| `--audit` | End with a `slop-audit` by another provider than the one that wrote the code: Codex after Claude, Claude after Codex. Or name them: `--audit codex,antigravity`. |
 | `--check "CMD"` | A command that must pass on `dev` after every PR. |
-| `--model`, `--effort` | Default to `opus` and `high`. |
+| `--model`, `--effort` | For the PRs. Default to `opus` for Claude, the configured model for Codex, and `high`. Audits use their own default model; Antigravity's is Gemini 4 Carbon (High). |
 | `--timeout-minutes` | Longest one session or check may take (180). |
 | `--min-free-gb` | Stop when less disk than this is free (3). |
 | `--dry-run` | List what would run. |
@@ -119,4 +120,4 @@ delete the file, and start the command again to continue. To stop a run after it
 current session, create `.plans/overnight/STOP`.
 
 Pushing is turned off for these sessions, but they can run other commands without
-asking, within Claude Code's auto mode. Use it only in repos where you accept that.
+asking, within the harness's automatic approvals. Use it only in repos where you accept that.

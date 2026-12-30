@@ -11,7 +11,7 @@ Subcommands:
     wf update <dir> [--dry-run] [--force]
     wf models [light|standard|deep] [--hint TEXT]
     wf next [dir] [--all] [--json]
-    wf overnight [dir] [--until N] [--audit [codex|claude|claude,codex]] [--check CMD] [--dry-run]
+    wf overnight [dir] [--until N] [--harness claude|codex] [--audit [HARNESSES]] [--check CMD] [--dry-run]
     wf brief (--init | --context | --mark-done | --run) [options]
 """
 
@@ -1872,6 +1872,9 @@ def cmd_next(args: argparse.Namespace) -> int:
 # ---------------------------------------------------------------------------
 
 OVERNIGHT_SESSIONS_PER_PR = 3
+# Harness -> its command. Antigravity only audits: its print mode can write files, but
+# it got stuck on branch, commit and merge steps, and its auto mode depends on the account.
+OVERNIGHT_BINARIES = {"claude": "claude", "codex": "codex", "antigravity": "agy"}
 # Set by the Claude Code session that starts a run; a new session must not think it is nested.
 CLAUDE_SESSION_ENV = {
     "AI_AGENT", "CLAUDECODE", "CLAUDE_EFFORT", "CLAUDE_PID", "CLAUDE_CODE_CHILD_NOTES_DIR",
@@ -1903,6 +1906,22 @@ pause, ask, or wait for confirmation:
   when its checks pass, it is merged into `dev`, its status is `done`, `dev` is
   checked out and `git status` is clean.
 - Do only this one task. The runner starts a fresh session for the next one."""
+
+
+def overnight_command(harness: str, prompt: str, repo: Path, model: str | None, effort: str) -> list[str]:
+    if harness == "codex":
+        # Without a model, Codex uses the one in its own config.
+        return [
+            "codex", "exec", "--cd", str(repo), "--approve-for-me", *(["--model", model] if model else []),
+            "-c", f"model_reasoning_effort={effort}", prompt,
+        ]
+    if harness == "antigravity":
+        return ["agy", "-p", prompt, "--mode", "accept-edits", "--model", "gemini-4-carbon-high", "--output-format", "json"]
+    return [
+        "claude", "-p", prompt, "--model", model or "opus", "--effort", effort,
+        "--permission-mode", "auto", "--output-format", "json",
+        "--disallowedTools", "Bash(git push)", "Bash(git push *)", "AskUserQuestion",
+    ]
 
 
 def overnight_env(repo: Path) -> dict[str, str]:
@@ -1938,7 +1957,7 @@ def run_with_timeout(cmd: list[str] | str, repo: Path, env: dict[str, str], minu
 
 
 def overnight_result(out: str) -> dict:
-    """The result object in `claude --output-format json` output, whatever is printed around it."""
+    """The result object in Claude's or Antigravity's JSON output, whatever is printed around it."""
     for m in re.finditer(r'\[?\{"', out):
         try:
             data, _ = json.JSONDecoder().raw_decode(out[m.start():])
@@ -1947,6 +1966,8 @@ def overnight_result(out: str) -> dict:
         last = data[-1] if isinstance(data, list) else data
         if isinstance(last, dict) and "is_error" in last:
             return last
+        if isinstance(last, dict) and "conversation_id" in last:
+            return {"is_error": last.get("status") != "SUCCESS", "result": last.get("response") or last.get("error"), "session_id": last["conversation_id"]}
     return {}
 
 
@@ -1970,8 +1991,10 @@ def overnight_pr_problem(repo: Path, number: int) -> str | None:
 
 def cmd_overnight(args: argparse.Namespace) -> int:
     args.audit = [h for h in args.audit.split(",") if h]
-    if set(args.audit) - {"claude", "codex"}:
-        sys.exit("--audit takes codex, claude, or claude,codex.")
+    if args.audit == ["other"]:
+        args.audit = ["claude" if args.harness == "codex" else "codex"]
+    if unknown := set(args.audit) - set(OVERNIGHT_BINARIES):
+        sys.exit(f"Unknown audit harness: {', '.join(sorted(unknown))}. Choose from {', '.join(OVERNIGHT_BINARIES)}.")
     repo = resolve_git_toplevel(Path(args.dir or "."))
     cycle = repo / ".plans" / "cycle-current.md" if repo else None
     if repo is None or cycle is None or not cycle.is_file() or not (repo / ".workflow.toml").is_file():
@@ -1993,7 +2016,7 @@ def cmd_overnight(args: argparse.Namespace) -> int:
             sys.exit(f"Check out dev first (now on '{branch}').")
         if run_git(repo, "status", "--porcelain")[1]:
             sys.exit("Commit or stash your changes first: the working tree isn't clean.")
-    for tool in {"claude", *args.audit}:
+    for tool in {OVERNIGHT_BINARIES[h] for h in (args.harness, *args.audit)}:
         if shutil.which(tool) is None:
             sys.exit(f"`{tool}` isn't on PATH.")
 
@@ -2006,7 +2029,7 @@ def cmd_overnight(args: argparse.Namespace) -> int:
     if args.dry_run:
         for pr in todo:
             log(f"PR {pr['number']} — {pr['title']} ({pr['status']})")
-        log(f"Then: {'slop-audit with ' + ' and '.join(args.audit) if args.audit else 'stop'}. Model: {args.model} ({args.effort}). Check: {args.check or 'none'}")
+        log(f"Then: {'slop-audit with ' + ' and '.join(args.audit) if args.audit else 'stop'}. PRs: {args.harness}, {args.model or 'default model'} ({args.effort}). Check: {args.check or 'none'}")
         return 0
 
     folder.mkdir(exist_ok=True)
@@ -2023,17 +2046,10 @@ def cmd_overnight(args: argparse.Namespace) -> int:
         with report.open("a", encoding="utf-8") as f:
             f.write(line + "\n")
 
-    def session(name: str, task: str, harness: str = "claude") -> str | None:
+    def session(name: str, task: str, harness: str) -> str | None:
         """One fresh session. Returns what went wrong, or None."""
-        cmd = [
-            # The model comes from Codex's own config. Its sandbox has no network and can't write to .git.
-            "codex", "exec", "--cd", str(repo), "--sandbox", "workspace-write", "-c", 'approval_policy="never"',
-            "-c", f"model_reasoning_effort={args.effort}", f"{task}\n\n{OVERNIGHT_RULES}",
-        ] if harness == "codex" else [
-            "claude", "-p", f"{task}\n\n{OVERNIGHT_RULES}", "--model", args.model, "--effort", args.effort,
-            "--permission-mode", "auto", "--output-format", "json",
-            "--disallowedTools", "Bash(git push)", "Bash(git push *)", "AskUserQuestion",
-        ]
+        model = args.model if harness == args.harness else None
+        cmd = overnight_command(harness, f"{task}\n\n{OVERNIGHT_RULES}", repo, model, args.effort)
         waits_left = args.limit_waits
         while True:
             began = dt.datetime.now()
@@ -2068,7 +2084,7 @@ def cmd_overnight(args: argparse.Namespace) -> int:
         note(f"\n**Stopped:** {reason}")
         return 1
 
-    note(f"\n# Overnight run {dt.datetime.now():%Y-%m-%d %H:%M}\n\nModel: {args.model} ({args.effort}). Started at `{run_git(repo, 'rev-parse', '--short', 'HEAD')[1]}`.")
+    note(f"\n# Overnight run {dt.datetime.now():%Y-%m-%d %H:%M}\n\nPRs: {args.harness}, {args.model or 'default model'} ({args.effort}). Started at `{run_git(repo, 'rev-parse', '--short', 'HEAD')[1]}`.")
     for pr in todo:
         n = pr["number"]
         problem: str | None = None
@@ -2078,12 +2094,16 @@ def cmd_overnight(args: argparse.Namespace) -> int:
             task = f"Use the pr-implement skill on PR {n} ({pr['title']}) from .plans/cycle-current.md."
             if problem:
                 task += f"\n\nAn earlier session in this run left it unfinished: {problem}\nLook at the PR's block, the branches and `git status`, and finish it."
-            failed = session(f"pr-{n}", task)
+            failed = session(f"pr-{n}", task, args.harness)
             problem = overnight_pr_problem(repo, n)
             if problem and failed:
                 problem = f"{problem}; {failed}"
             if problem is None and args.check:
-                code, out = run_with_timeout(args.check, repo, env, args.timeout_minutes)
+                # A second try, so a busy machine doesn't cost a repair session.
+                for _ in range(2):
+                    code, out = run_with_timeout(args.check, repo, env, args.timeout_minutes)
+                    if code == 0:
+                        break
                 (folder / f"{stamp}-pr-{n}-check.log").write_text(out, encoding="utf-8")
                 if code != 0:
                     problem = (
@@ -2241,13 +2261,14 @@ def build_parser() -> argparse.ArgumentParser:
                          help="Hard timeout for the headless harness run")
     p_brief.set_defaults(func=cmd_brief)
 
-    p_night = sub.add_parser("overnight", help="Run the current cycle's open PRs unattended, one fresh Claude session each")
+    p_night = sub.add_parser("overnight", help="Run the current cycle's open PRs unattended, one fresh session each")
     p_night.add_argument("dir", nargs="?", help="Repo path (defaults to the current git repo)")
     p_night.add_argument("--until", type=int, help="Last PR number to run (default: all open PRs)")
-    p_night.add_argument("--audit", nargs="?", const="codex", default="", metavar="HARNESSES",
-                         help="Finish with a slop-audit by codex (default), claude, or both: claude,codex")
+    p_night.add_argument("--harness", choices=("claude", "codex"), default="claude", help="What implements the PRs")
+    p_night.add_argument("--audit", nargs="?", const="other", default="", metavar="HARNESSES",
+                         help="Finish with a slop-audit by another provider, or name them: codex,antigravity,claude")
     p_night.add_argument("--check", help="Shell command that must pass on dev after every PR")
-    p_night.add_argument("--model", default="opus")
+    p_night.add_argument("--model", help="Model for the PRs (default: opus for Claude, the configured one for Codex)")
     p_night.add_argument("--effort", choices=("low", "medium", "high", "xhigh", "max"), default="high")
     p_night.add_argument("--timeout-minutes", type=float, default=180, help="Longest one session or check may take")
     p_night.add_argument("--min-free-gb", type=float, default=3, help="Stop when less disk than this is free")

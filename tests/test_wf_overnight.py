@@ -22,10 +22,11 @@ import wf  # noqa: E402
 FAKE_CLAUDE = r"""#!/usr/bin/env python3
 import json, os, pathlib, re, subprocess, sys, time
 root = pathlib.Path(os.environ["FAKE_ROOT"])
-codex = sys.argv[0].endswith("codex")
+name = pathlib.Path(sys.argv[0]).name
+codex = name == "codex"
 prompt = sys.argv[-1] if codex else sys.argv[sys.argv.index("-p") + 1]
 with (root / "calls.jsonl").open("a") as f:
-    f.write(json.dumps({"argv": sys.argv[1:], "codex": codex, "nested": "CLAUDECODE" in os.environ}) + "\n")
+    f.write(json.dumps({"argv": sys.argv[1:], "harness": name, "nested": "CLAUDECODE" in os.environ}) + "\n")
 steps = (root / "script.txt").read_text().split()
 step, rest = steps[0], steps[1:]
 (root / "script.txt").write_text(" ".join(rest))
@@ -53,8 +54,13 @@ if step == "hang":
 if step == "audit":
     d = pathlib.Path(".plans/audits"); d.mkdir(exist_ok=True)
     (d / re.search(r"audits/(\S+\.md)", prompt).group(1)).write_text("fine\n")
-print(json.dumps({"type": "result", "is_error": error, "result": result, "session_id": "s1"}))
-sys.exit(1 if error else 0)
+if name == "agy":
+    print(json.dumps({"conversation_id": "c1", "status": "ERROR" if error else "SUCCESS", "response": result}))
+elif codex:
+    print(result)
+else:
+    print(json.dumps({"type": "result", "is_error": error, "result": result, "session_id": "s1"}))
+sys.exit(1 if error and name != "agy" else 0)
 """
 
 CYCLE = "# Cycle\n\n" + "\n".join(
@@ -87,7 +93,8 @@ class OvernightTests(unittest.TestCase):
         fake.parent.mkdir()
         fake.write_text(FAKE_CLAUDE)
         fake.chmod(0o755)
-        fake.with_name("codex").symlink_to(fake)
+        for name in ("codex", "agy"):
+            fake.with_name(name).symlink_to(fake)
 
     def git(self, *args: str, cwd: Path | None = None) -> str:
         return subprocess.run(["git", *args], cwd=cwd or self.repo, check=True, capture_output=True, text=True).stdout
@@ -119,16 +126,32 @@ class OvernightTests(unittest.TestCase):
     def test_audit_runs_last_and_must_leave_an_audit_file(self) -> None:
         self.assertEqual(self.run_wf("done audit", "--until", "2", "--audit").returncode, 0)
         self.assertIn("slop-audit", self.calls()[-1])
-        self.assertIn('"codex": true', self.calls()[-1])
+        self.assertIn('"harness": "codex"', self.calls()[-1])
         self.assertEqual(self.run_wf("stuck", "--until", "2", "--audit").returncode, 1)
 
     def test_two_audits_by_different_harnesses_write_their_own_files(self) -> None:
         res = self.run_wf("done audit audit", "--until", "2", "--audit", "claude,codex")
         self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
-        self.assertIn('"codex": false', self.calls()[1])
-        self.assertIn('"codex": true', self.calls()[2])
+        self.assertIn('"harness": "claude"', self.calls()[1])
+        self.assertIn('"harness": "codex"', self.calls()[2])
         self.assertEqual(len(list((self.repo / ".plans" / "audits").glob("*-cycle-audit-*.md"))), 2)
         self.assertNotEqual(self.run_wf("done", "--audit", "gemini").returncode, 0)
+
+    def test_codex_can_run_the_prs_and_the_default_audit_is_then_claudes(self) -> None:
+        self.assertEqual(self.run_wf("done audit", "--until", "2", "--harness", "codex", "--audit").returncode, 0)
+        self.assertIn('"harness": "codex"', self.calls()[0])
+        self.assertIn('"harness": "claude"', self.calls()[1])
+
+    def test_antigravity_audits_but_does_not_run_prs(self) -> None:
+        self.assertEqual(self.run_wf("done audit", "--until", "2", "--audit", "antigravity").returncode, 0)
+        self.assertIn('"harness": "agy"', self.calls()[1])
+        self.assertEqual(self.run_wf("limit", "--until", "2", "--audit", "antigravity", "--limit-waits", "0").returncode, 1)
+        self.assertNotEqual(self.run_wf("done", "--harness", "antigravity").returncode, 0)
+
+    def test_a_check_that_passes_the_second_time_needs_no_repair(self) -> None:
+        flaky = f"test -e {self.root}/seen || {{ touch {self.root}/seen; false; }}"
+        self.assertEqual(self.run_wf("done", "--until", "2", "--check", flaky).returncode, 0)
+        self.assertEqual(len(self.calls()), 1)
 
     def test_an_unfinished_pr_gets_another_session_then_stops_the_run(self) -> None:
         self.assertEqual(self.run_wf("stuck done", "--until", "2").returncode, 0)
