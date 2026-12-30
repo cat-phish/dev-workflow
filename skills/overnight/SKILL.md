@@ -51,18 +51,19 @@ Start a run only when the user asks for one. It runs on Claude Code only.
 
 ## Start it
 
-Use tmux, so the run survives this chat and the terminal closing:
+Run this from the repo as a background task of this chat (Bash with
+`run_in_background`). Don't start tmux or another multiplexer.
 
 ```sh
-tmux new-session -d -s overnight -c <repo> \
-  "wf overnight --until <N> --audit --check '<lint and test command>' 2>&1 | tee -a .plans/overnight.out"
+wf overnight --until <N> --audit --check '<lint and test command>'
 ```
 
-Then watch the first PR finish before leaving it alone. The first session shows
-whether permissions, tests and merging work unattended.
+The chat has to stay open until the run ends. Tell the user that. Also start a
+background wait for the first PR's result in `.plans/overnight/report.md`, and report
+it: the first session shows whether permissions, tests and merging work unattended.
+When the run ends, this chat is notified. Then do "The next morning" below.
 
-- **Follow it:** `tmux attach -t overnight` (leave with Ctrl-b d), or read
-  `.plans/overnight/report.md`.
+- **Follow it:** read `.plans/overnight/report.md`.
 - **Stop after the current session:** `touch .plans/overnight/STOP`.
 
 While it runs, don't edit files, switch branches or start another agent in that
