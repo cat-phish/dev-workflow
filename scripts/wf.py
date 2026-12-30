@@ -2065,7 +2065,7 @@ def cmd_batch(args: argparse.Namespace) -> int:
             if code is None:
                 return f"the session was stopped after {args.timeout_minutes:g} minutes"
             # Only a failed session's text is searched: a good one may be about rate limits.
-            if any(m in said.lower() for m in ("usage limit", "rate limit", "limit reached", "hit your limit", "429", "529", "overloaded")) and waits_left > 0:
+            if any(m in said.lower() for m in ("usage limit", "rate limit", "limit reached", "hit your", "429", "529", "overloaded")) and waits_left > 0:
                 waits_left -= 1
                 note(f"\nUsage limit or overload. Trying again in {args.limit_wait_minutes:g} minutes.")
                 time.sleep(args.limit_wait_minutes * 60)

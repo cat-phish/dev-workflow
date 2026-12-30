@@ -48,7 +48,7 @@ if step == "dirty":
 if step == "block":
     pathlib.Path(".plans/batch/BLOCKED.md").write_text("Which colour?\n")
 if step == "limit":
-    error, result = True, "You've hit your usage limit"
+    error, result = True, "You've hit your 5-hour limit · resets 3am"
 if step == "hang":
     time.sleep(60)
 if step == "audit":
