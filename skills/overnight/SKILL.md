@@ -36,13 +36,24 @@ the harness that runs the PRs is a separate choice.
 
 1. **Pick the range.** Agree on the last PR and whether to end with `slop-audit`.
    Suggest stopping at a checkpoint the plan already names.
-2. **Ask who does what.** Always ask both before a run, even if the last run used the
-   same setup. Use the harness's question tool if it has one:
+2. **Ask who does what.** Always ask before a run, even if the last run used the same
+   setup. Use the harness's question tool if it has one:
    - **Who implements the PRs?** Claude Code (Opus) or Codex. Antigravity can't yet:
      its unattended mode got stuck on commits. Add `--harness` and `--model`.
-   - **Who runs the slop-audit?** Codex, Antigravity (Gemini 4 Carbon), Claude Code, or
-     several. Recommend a provider that didn't write the code. Suggest two for a big or
-     risky cycle. Add `--audit <names>`, such as `--audit codex,antigravity`.
+   - **How thorough should the `slop-audit` be?** Say which level you recommend and why:
+     - **None:** the user audits later.
+     - **One audit:** by a provider that didn't write the code. Enough for a small or
+       routine cycle.
+     - **Two audits:** by the two providers that didn't write the code. For a big cycle,
+       or one that touches migrations, permissions or stored data.
+     - **Three audits:** Claude Code, Codex and Antigravity (Gemini 4 Carbon). For the
+       riskiest cycles. It costs the most and takes the longest to compare.
+   - **Which models?** Ask only for one or two audits, with the providers above as the
+     recommendation. Add `--audit <names>`, such as `--audit codex,antigravity` or
+     `--audit claude,codex,antigravity`.
+
+   Each audit is independent and writes its own file. They are merged into one list the
+   next morning, so more audits never mean more cleanup passes.
 3. **Clear up questions.** Read the plan's header and every PR block in range. Look
    for "ask the user", "settle", open points, dependencies to install, spec gaps,
    and `/plan` Yes. Ask the user everything in one message, with a recommendation
