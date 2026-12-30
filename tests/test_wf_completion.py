@@ -22,7 +22,7 @@ class ZshCompletionTests(unittest.TestCase):
 
     def test_lists_every_subcommand_and_flag(self) -> None:
         self.assertIn("compdef _wf wf", self.script)
-        for cmd in ("sync-global", "init", "adopt", "doctor", "models", "next", "brief", "completion"):
+        for cmd in ("sync-global", "init", "adopt", "doctor", "models", "next", "overnight", "brief", "completion"):
             self.assertIn(f"'{cmd}:", self.script)
             self.assertIn(f"{cmd})", self.script)
         self.assertIn("'--dry-run[", self.script)

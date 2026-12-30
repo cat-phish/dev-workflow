@@ -96,3 +96,27 @@ leave the inbox once their steps are saved. A previous day's plan is moved to
 
 Findings you want kept as they are go under `## Accepted behavior (do not
 re-raise)` in `~/code/briefs/docs/open-findings.md`.
+
+## Overnight runs
+
+`wf overnight` runs the open PRs in `.plans/cycle-current.md` one after another,
+each in a fresh Claude Code session in auto permission mode. Say `Use the overnight
+skill` to prepare one: it asks the open questions first, so they don't stop the run.
+
+| Option | What it does |
+| --- | --- |
+| `--until N` | Stop after PR N. Without it, all open PRs run. |
+| `--audit` | End with a `slop-audit` session. |
+| `--check "CMD"` | A command that must pass on `dev` after every PR. |
+| `--model`, `--effort` | Default to `opus` and `high`. |
+| `--timeout-minutes` | Longest one session or check may take (180). |
+| `--min-free-gb` | Stop when less disk than this is free (3). |
+| `--dry-run` | List what would run. |
+
+Results are in `.plans/overnight/`: `report.md`, `decisions.md` (choices made without
+you), a log per session, and `BLOCKED.md` if an agent needs an answer. Answer it,
+delete the file, and start the command again to continue. To stop a run after its
+current session, create `.plans/overnight/STOP`.
+
+Pushing is turned off for these sessions, but they can run other commands without
+asking, within Claude Code's auto mode. Use it only in repos where you accept that.

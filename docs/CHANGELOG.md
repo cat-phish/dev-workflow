@@ -1,5 +1,14 @@
 # Workflow changes
 
+- New `wf overnight` command and `overnight` skill: run a cycle's open PRs while
+  you sleep. Each PR gets its own fresh Claude Code session. The runner checks
+  that the PR is merged into `dev` with a clean tree, and can run a test command
+  after each one. It stops when a PR can't be finished in 3 sessions, when an
+  agent writes a question to `.plans/overnight/BLOCKED.md`, or when the disk is
+  nearly full. It never pushes. Example:
+  `wf overnight --until 20 --audit --check "npm run lint && npm test"`. The skill
+  settles open questions before the run and goes through the report afterwards.
+
 - `release-promote` has a new **Hotfix to `main`** section for an urgent bug
   that cannot wait for the next release. It runs only when you ask and does
   not change the repo's setup. The agent branches `hotfix/<slug>` from `main`,

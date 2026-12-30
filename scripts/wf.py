@@ -11,6 +11,7 @@ Subcommands:
     wf update <dir> [--dry-run] [--force]
     wf models [light|standard|deep] [--hint TEXT]
     wf next [dir] [--all] [--json]
+    wf overnight [dir] [--until N] [--audit] [--check CMD] [--dry-run]
     wf brief (--init | --context | --mark-done | --run) [options]
 """
 
@@ -23,6 +24,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import stat
 import subprocess
 import sys
@@ -1865,6 +1867,242 @@ def cmd_next(args: argparse.Namespace) -> int:
     return 0
 
 
+# ---------------------------------------------------------------------------
+# Overnight Runs
+# ---------------------------------------------------------------------------
+
+OVERNIGHT_SESSIONS_PER_PR = 3
+# Set by the Claude Code session that starts a run; a new session must not think it is nested.
+CLAUDE_SESSION_ENV = {
+    "AI_AGENT", "CLAUDECODE", "CLAUDE_EFFORT", "CLAUDE_PID", "CLAUDE_CODE_CHILD_NOTES_DIR",
+    "CLAUDE_CODE_CHILD_SESSION", "CLAUDE_CODE_ENTRYPOINT", "CLAUDE_CODE_EXECPATH",
+    "CLAUDE_CODE_MESSAGING_SOCKET", "CLAUDE_CODE_MESSAGING_TOKEN", "CLAUDE_CODE_SESSION_ATTENDED",
+    "CLAUDE_CODE_SESSION_ID", "CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS",
+}
+OVERNIGHT_RULES = """\
+This is an unattended overnight run started by `wf overnight`. Nobody can answer
+questions until morning. These rules win over any skill or rule that says to
+pause, ask, or wait for confirmation:
+- The user approved this model, effort and Plan mode for the whole run. Skip the
+  model check and never wait for a switch.
+- Where the plan says `/plan` Yes, write the plan to `.plans/overnight/plan-pr-<N>.md`,
+  check it against the spec yourself, then implement it.
+- When something is unclear, follow the spec and the cycle plan, then take the
+  smallest choice that is easy to undo. Add one line per such choice to
+  `.plans/overnight/decisions.md`: the PR, the question, what you chose and why.
+- Stop only when going on could lose data, weaken security, contradict an approved
+  spec, or needs something only the user has. Then write the question and the
+  options to `.plans/overnight/BLOCKED.md`, fill in the PR's `Resume:` line, commit
+  finished work on the PR's branch, and end the session.
+- Never push, never touch `main` or `testing`, never release, and never delete
+  data, volumes, stashes or branches you did not create.
+- Do not rebuild or restart the app's containers after merging. The user does that
+  in the morning. A build that the PR's own checklist asks for is fine.
+- Never skip, weaken or delete a test or a hook to get a check to pass.
+- Wait for background work to finish before you end. The PR counts as finished only
+  when its checks pass, it is merged into `dev`, its status is `done`, `dev` is
+  checked out and `git status` is clean.
+- Do only this one task. The runner starts a fresh session for the next one."""
+
+
+def overnight_env(repo: Path) -> dict[str, str]:
+    """The child environment: not nested in this session, and unable to push."""
+    env = {k: v for k, v in os.environ.items() if k not in CLAUDE_SESSION_ENV}
+    _, remotes = run_git(repo, "remote")
+    pairs = [(f"remote.{name}.pushurl", "/dev/null/push-disabled-by-wf-overnight") for name in remotes.split()]
+    start = int(env.get("GIT_CONFIG_COUNT", "0"))
+    for i, (key, value) in enumerate(pairs, start):
+        env[f"GIT_CONFIG_KEY_{i}"], env[f"GIT_CONFIG_VALUE_{i}"] = key, value
+    env["GIT_CONFIG_COUNT"] = str(start + len(pairs))
+    return env
+
+
+def run_with_timeout(cmd: list[str] | str, repo: Path, env: dict[str, str], minutes: float) -> tuple[int | None, str]:
+    """(exit code, output). None = stopped for taking too long, with everything it started."""
+    proc = subprocess.Popen(
+        cmd, cwd=repo, env=env, shell=isinstance(cmd, str), stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace", start_new_session=True,
+    )
+    try:
+        out, _ = proc.communicate(timeout=minutes * 60)
+        return proc.returncode, out
+    except BaseException as exc:
+        try:
+            os.killpg(proc.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+        out, _ = proc.communicate()
+        if isinstance(exc, subprocess.TimeoutExpired):
+            return None, out
+        raise
+
+
+def overnight_result(out: str) -> dict:
+    """The result object in `claude --output-format json` output, whatever is printed around it."""
+    for m in re.finditer(r'\[?\{"', out):
+        try:
+            data, _ = json.JSONDecoder().raw_decode(out[m.start():])
+        except ValueError:
+            continue
+        last = data[-1] if isinstance(data, list) else data
+        if isinstance(last, dict) and "is_error" in last:
+            return last
+    return {}
+
+
+def overnight_pr_problem(repo: Path, number: int) -> str | None:
+    """Why a PR doesn't count as finished, or None when it does."""
+    pr = next((p for p in parse_cycle_current(repo / ".plans" / "cycle-current.md") if p["number"] == number), None)
+    if pr is None:
+        return f"PR {number} is gone from .plans/cycle-current.md"
+    if pr["status"] != "done":
+        return f"PR {number} is still '{pr['status']}'"
+    _, branch = run_git(repo, "branch", "--show-current")
+    if branch != "dev":
+        return f"PR {number} is marked done, but '{branch}' is checked out instead of dev"
+    if run_git(repo, "status", "--porcelain")[1]:
+        return f"PR {number} is marked done, but there are uncommitted changes"
+    _, unmerged = run_git(repo, "branch", "--no-merged", "dev", "--format=%(refname:short)")
+    if pr["branch"] in unmerged.split():
+        return f"PR {number} is marked done, but {pr['branch']} isn't merged into dev"
+    return None
+
+
+def cmd_overnight(args: argparse.Namespace) -> int:
+    repo = resolve_git_toplevel(Path(args.dir or "."))
+    cycle = repo / ".plans" / "cycle-current.md" if repo else None
+    if repo is None or cycle is None or not cycle.is_file() or not (repo / ".workflow.toml").is_file():
+        sys.exit("wf overnight needs a workflow repo with .plans/cycle-current.md.")
+    prs = [p for p in parse_cycle_current(cycle) if args.until is None or p["number"] <= args.until]
+    todo = [p for p in prs if p["status"] != "done"]
+    if not todo and not args.audit:
+        log("Nothing to do: every PR in range is done.")
+        return 0
+
+    folder = repo / ".plans" / "overnight"
+    blocked, stop, report = folder / "BLOCKED.md", folder / "STOP", folder / "report.md"
+    if blocked.is_file():
+        sys.exit(f"The last run is waiting for an answer in {blocked}. Settle it, delete the file, and start again.")
+    _, branch = run_git(repo, "branch", "--show-current")
+    # A stopped run may be picked up on the branch of the PR it was on.
+    if not (todo and branch == todo[0]["branch"]):
+        if branch != "dev":
+            sys.exit(f"Check out dev first (now on '{branch}').")
+        if run_git(repo, "status", "--porcelain")[1]:
+            sys.exit("Commit or stash your changes first: the working tree isn't clean.")
+    if shutil.which("claude") is None:
+        sys.exit("`claude` isn't on PATH.")
+
+    def disk_problem() -> str | None:
+        free = shutil.disk_usage(repo).free / 1e9
+        return f"only {free:.1f} GB of disk is free (needs {args.min_free_gb:g})" if free < args.min_free_gb else None
+
+    if problem := disk_problem():
+        sys.exit(f"Not starting: {problem}.")
+    if args.dry_run:
+        for pr in todo:
+            log(f"PR {pr['number']} — {pr['title']} ({pr['status']})")
+        log(f"Then: {'slop-audit' if args.audit else 'stop'}. Model: {args.model} ({args.effort}). Check: {args.check or 'none'}")
+        return 0
+
+    folder.mkdir(exist_ok=True)
+    lock = (folder / "lock").open("w", encoding="utf-8")
+    try:
+        fcntl.flock(lock.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        sys.exit("Another overnight run is active in this repo.")
+    env = overnight_env(repo)
+    stamp = dt.datetime.now().strftime("%Y%m%d-%H%M")
+
+    def note(line: str) -> None:
+        log(line)
+        with report.open("a", encoding="utf-8") as f:
+            f.write(line + "\n")
+
+    def session(name: str, task: str) -> str | None:
+        """One fresh Claude session. Returns what went wrong, or None."""
+        cmd = [
+            "claude", "-p", f"{task}\n\n{OVERNIGHT_RULES}", "--model", args.model, "--effort", args.effort,
+            "--permission-mode", "auto", "--output-format", "json",
+            "--disallowedTools", "Bash(git push)", "Bash(git push *)", "AskUserQuestion",
+        ]
+        waits_left = args.limit_waits
+        while True:
+            began = dt.datetime.now()
+            code, out = run_with_timeout(cmd, repo, env, args.timeout_minutes)
+            log_path = folder / f"{stamp}-{name}-{began:%H%M%S}.log"
+            log_path.write_text(out, encoding="utf-8")
+            data = overnight_result(out)
+            minutes = (dt.datetime.now() - began).total_seconds() / 60
+            said = redact_excerpt(str(data.get("result") or out), max_lines=12)
+            note(f"\n#### {name}: {began:%H:%M}, {minutes:.0f} min, session {data.get('session_id', '?')}, log {log_path.name}\n\n{said}")
+            if code == 0 and not data.get("is_error"):
+                return None
+            if code is None:
+                return f"the session was stopped after {args.timeout_minutes:g} minutes"
+            # Only a failed session's text is searched: a good one may be about rate limits.
+            if any(m in said.lower() for m in ("usage limit", "rate limit", "limit reached", "hit your limit", "429", "529", "overloaded")) and waits_left > 0:
+                waits_left -= 1
+                note(f"\nUsage limit or overload. Trying again in {args.limit_wait_minutes:g} minutes.")
+                time.sleep(args.limit_wait_minutes * 60)
+                continue
+            return f"the session failed (exit {code})"
+
+    def stop_reason() -> str | None:
+        if blocked.is_file():
+            return "it needs your answer:\n\n" + blocked.read_text(encoding="utf-8")
+        if stop.is_file():
+            stop.unlink()
+            return "a STOP file was found"
+        return disk_problem()
+
+    def finish(reason: str) -> int:
+        note(f"\n**Stopped:** {reason}")
+        return 1
+
+    note(f"\n# Overnight run {dt.datetime.now():%Y-%m-%d %H:%M}\n\nModel: {args.model} ({args.effort}). Started at `{run_git(repo, 'rev-parse', '--short', 'HEAD')[1]}`.")
+    for pr in todo:
+        n = pr["number"]
+        problem: str | None = None
+        for _ in range(OVERNIGHT_SESSIONS_PER_PR):
+            if reason := stop_reason():
+                return finish(reason)
+            task = f"Use the pr-implement skill on PR {n} ({pr['title']}) from .plans/cycle-current.md."
+            if problem:
+                task += f"\n\nAn earlier session in this run left it unfinished: {problem}\nLook at the PR's block, the branches and `git status`, and finish it."
+            failed = session(f"pr-{n}", task)
+            problem = overnight_pr_problem(repo, n)
+            if problem and failed:
+                problem = f"{problem}; {failed}"
+            if problem is None and args.check:
+                code, out = run_with_timeout(args.check, repo, env, args.timeout_minutes)
+                (folder / f"{stamp}-pr-{n}-check.log").write_text(out, encoding="utf-8")
+                if code != 0:
+                    problem = (
+                        f"PR {n} is merged, but `{args.check}` fails on dev. Fix the cause on a new branch off dev "
+                        f"and merge it. The end of its output:\n{redact_excerpt(out, max_lines=40)}"
+                    )
+            if problem is None:
+                break
+            note(f"\nPR {n} isn't finished: {problem}")
+        if reason := stop_reason():
+            return finish(reason)
+        if problem:
+            return finish(f"PR {n} wasn't finished in {OVERNIGHT_SESSIONS_PER_PR} sessions: {problem}")
+        note(f"\n**PR {n} done**, dev is at `{run_git(repo, 'rev-parse', '--short', 'HEAD')[1]}`.")
+
+    if args.audit:
+        audits = repo / ".plans" / "audits"
+        seen = lambda: {(p.name, p.stat().st_mtime_ns) for p in audits.glob("*.md")} if audits.is_dir() else set()  # noqa: E731
+        before = seen()
+        scope = f"PRs up to {args.until}" if args.until else "the whole cycle"
+        failed = session("audit", f"Use the slop-audit skill on the current cycle in .plans/cycle-current.md, covering {scope}. Report findings only; don't fix them.")
+        if failed or not seen() - before:
+            return finish(failed or "the audit session left no new file in .plans/audits/")
+    note("\n**Finished** everything it was asked to do.")
+    return 0
+
+
 def _zsh_quote(text: str | None) -> str:
     """Make help text safe inside a single-quoted _arguments/_describe spec."""
     text = (text or "").replace("[", "(").replace("]", ")").replace(":", "\\:")
@@ -1987,6 +2225,20 @@ def build_parser() -> argparse.ArgumentParser:
     p_brief.add_argument("--timeout-minutes", type=int, default=int(os.environ.get("WF_BRIEF_TIMEOUT_MINUTES", "15")),
                          help="Hard timeout for the headless harness run")
     p_brief.set_defaults(func=cmd_brief)
+
+    p_night = sub.add_parser("overnight", help="Run the current cycle's open PRs unattended, one fresh Claude session each")
+    p_night.add_argument("dir", nargs="?", help="Repo path (defaults to the current git repo)")
+    p_night.add_argument("--until", type=int, help="Last PR number to run (default: all open PRs)")
+    p_night.add_argument("--audit", action="store_true", help="Finish with a slop-audit session")
+    p_night.add_argument("--check", help="Shell command that must pass on dev after every PR")
+    p_night.add_argument("--model", default="opus")
+    p_night.add_argument("--effort", choices=("low", "medium", "high", "xhigh", "max"), default="high")
+    p_night.add_argument("--timeout-minutes", type=float, default=180, help="Longest one session or check may take")
+    p_night.add_argument("--min-free-gb", type=float, default=3, help="Stop when less disk than this is free")
+    p_night.add_argument("--limit-wait-minutes", type=float, default=30, help="Wait this long after a usage limit")
+    p_night.add_argument("--limit-waits", type=int, default=12, help="How often one session may wait for a usage limit")
+    p_night.add_argument("--dry-run", action="store_true", help="List what would run")
+    p_night.set_defaults(func=cmd_overnight)
 
     p_comp = sub.add_parser("completion", help="Print a shell completion script (zsh)")
     p_comp.add_argument("shell", choices=("zsh",))

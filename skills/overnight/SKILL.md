@@ -1,0 +1,81 @@
+---
+name: overnight
+description: >-
+  Prepare and start an unattended run of the current cycle's open PRs with
+  `wf overnight`: settle open questions first, check the machine, then run one
+  fresh Claude Code session per PR until a chosen PR or the slop-audit. Also
+  reviews the result the next morning. Use when the user says "run this
+  overnight", "overnight run", "run the cycle while I sleep", or "how did the
+  overnight run go".
+---
+
+# Overnight
+
+`wf overnight` runs the open PRs in `.plans/cycle-current.md` one after another.
+Each PR gets its own fresh `claude -p` session, so the context stays small. This
+skill does the part that needs the user: everything that would otherwise stop the
+run at 2 a.m.
+
+Start a run only when the user asks for one. It runs on Claude Code only.
+
+## What the runner does
+
+- It gives each session the unattended rules (`OVERNIGHT_RULES` in
+  `scripts/wf.py`): model and Plan mode are already approved, small unclear points
+  are decided and written down, and only a serious question stops the run.
+- It checks each PR itself: status `done`, merged into `dev`, clean tree, and the
+  `--check` command passes. An unfinished PR gets up to 3 sessions, then the run
+  stops, because later PRs build on it.
+- It turns pushing off, runs in auto permission mode, waits out usage limits, and
+  stops when the disk is nearly full.
+- It writes to `.plans/overnight/`: `report.md`, `decisions.md`, one log per
+  session, and `BLOCKED.md` when it needs an answer.
+
+## Before the run
+
+1. **Pick the range.** Agree on the last PR and whether to end with `slop-audit`.
+   Suggest stopping at a checkpoint the plan already names.
+2. **Clear up questions.** Read the plan's header and every PR block in range. Look
+   for "ask the user", "settle", open points, dependencies to install, spec gaps,
+   and `/plan` Yes. Ask the user everything in one message, with a recommendation
+   for each. Write the answers into the spec and the plan, so a fresh session finds
+   them. Commit the spec changes to `dev`.
+3. **Check the machine.**
+   - `dev` is checked out and clean, and the `--check` command passes now.
+   - The services the tests need are running.
+   - There is enough free disk. Offer to clear caches; don't delete anything
+     without a yes.
+   - The machine stays awake.
+4. **Show the plan.** Run `wf overnight --dry-run` with the final options. Tell the
+   user the range, the model, and what they must do in the morning.
+
+## Start it
+
+Use tmux, so the run survives this chat and the terminal closing:
+
+```sh
+tmux new-session -d -s overnight -c <repo> \
+  "wf overnight --until <N> --audit --check '<lint and test command>' 2>&1 | tee -a .plans/overnight.out"
+```
+
+Then watch the first PR finish before leaving it alone. The first session shows
+whether permissions, tests and merging work unattended.
+
+- **Follow it:** `tmux attach -t overnight` (leave with Ctrl-b d), or read
+  `.plans/overnight/report.md`.
+- **Stop after the current session:** `touch .plans/overnight/STOP`.
+
+While it runs, don't edit files, switch branches or start another agent in that
+repo.
+
+## The next morning
+
+1. Read `.plans/overnight/report.md`, `decisions.md` and `BLOCKED.md`. Run the check
+   command again on `dev`.
+2. Tell the user in plain words: which PRs are done, where it stopped and why, and
+   every decision that was made without them. Ask about the ones that are hard to
+   change later.
+3. After an answer to `BLOCKED.md`, write it into the spec or plan, delete the file,
+   and offer to start the run again. It continues at the first open PR.
+4. List what was left for the user: rebuilding containers, trying the changes, and
+   the audit's findings. Never push or release here; that is `release-promote`.
