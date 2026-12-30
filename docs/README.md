@@ -97,10 +97,10 @@ leave the inbox once their steps are saved. A previous day's plan is moved to
 Findings you want kept as they are go under `## Accepted behavior (do not
 re-raise)` in `~/code/briefs/docs/open-findings.md`.
 
-## Overnight runs
+## Batch runs
 
-`wf overnight` runs the open PRs in `.plans/cycle-current.md` one after another,
-each in a fresh Claude Code or Codex session that approves its own safe steps. Say `Use the overnight
+`wf batch` runs the open PRs in `.plans/cycle-current.md` one after another,
+each in a fresh Claude Code or Codex session that approves its own safe steps. It works by day or overnight. Say `Use the pr-batch
 skill` to prepare one: it asks the open questions first, so they don't stop the run.
 
 | Option | What it does |
@@ -114,10 +114,10 @@ skill` to prepare one: it asks the open questions first, so they don't stop the 
 | `--min-free-gb` | Stop when less disk than this is free (3). |
 | `--dry-run` | List what would run. |
 
-Results are in `.plans/overnight/`: `report.md`, `decisions.md` (choices made without
+Results are in `.plans/batch/`: `report.md`, `decisions.md` (choices made without
 you), a log per session, and `BLOCKED.md` if an agent needs an answer. Answer it,
 delete the file, and start the command again to continue. To stop a run after its
-current session, create `.plans/overnight/STOP`.
+current session, create `.plans/batch/STOP`.
 
 Pushing is turned off for these sessions, but they can run other commands without
 asking, within the harness's automatic approvals. Use it only in repos where you accept that.

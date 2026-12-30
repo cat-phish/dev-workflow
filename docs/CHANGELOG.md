@@ -1,15 +1,15 @@
 # Workflow changes
 
-- New `wf overnight` command and `overnight` skill: run a cycle's open PRs while
-  you sleep. Each PR gets its own fresh Claude Code session. The runner checks
+- New `wf batch` command and `pr-batch` skill: run a cycle's open PRs unattended,
+  by day or overnight. Each PR gets its own fresh Claude Code or Codex session. The runner checks
   that the PR is merged into `dev` with a clean tree, and can run a test command
   after each one. It stops when a PR can't be finished in 3 sessions, when an
-  agent writes a question to `.plans/overnight/BLOCKED.md`, or when the disk is
+  agent writes a question to `.plans/batch/BLOCKED.md`, or when the disk is
   nearly full. It never pushes.
   Claude Code or Codex can run the PRs (`--harness`). With `--audit` it ends with a
   `slop-audit` by another provider, or by the ones you name, such as
   `--audit codex,antigravity`. Antigravity can audit but not run PRs yet. Example:
-  `wf overnight --until 20 --audit --check "npm run lint && npm test"`. The skill
+  `wf batch --until 20 --audit --check "npm run lint && npm test"`. The skill
   settles open questions before the run and goes through the report afterwards.
 
 - `release-promote` has a new **Hotfix to `main`** section for an urgent bug

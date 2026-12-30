@@ -11,7 +11,7 @@ Subcommands:
     wf update <dir> [--dry-run] [--force]
     wf models [light|standard|deep] [--hint TEXT]
     wf next [dir] [--all] [--json]
-    wf overnight [dir] [--until N] [--harness claude|codex] [--audit [HARNESSES]] [--check CMD] [--dry-run]
+    wf batch [dir] [--until N] [--harness claude|codex] [--audit [HARNESSES]] [--check CMD] [--dry-run]
     wf brief (--init | --context | --mark-done | --run) [options]
 """
 
@@ -1868,13 +1868,13 @@ def cmd_next(args: argparse.Namespace) -> int:
 
 
 # ---------------------------------------------------------------------------
-# Overnight Runs
+# Batch Runs
 # ---------------------------------------------------------------------------
 
-OVERNIGHT_SESSIONS_PER_PR = 3
+BATCH_SESSIONS_PER_PR = 3
 # Harness -> its command. Antigravity only audits: its print mode can write files, but
 # it got stuck on branch, commit and merge steps, and its auto mode depends on the account.
-OVERNIGHT_BINARIES = {"claude": "claude", "codex": "codex", "antigravity": "agy"}
+BATCH_BINARIES = {"claude": "claude", "codex": "codex", "antigravity": "agy"}
 # Set by the Claude Code session that starts a run; a new session must not think it is nested.
 CLAUDE_SESSION_ENV = {
     "AI_AGENT", "CLAUDECODE", "CLAUDE_EFFORT", "CLAUDE_PID", "CLAUDE_CODE_CHILD_NOTES_DIR",
@@ -1882,25 +1882,25 @@ CLAUDE_SESSION_ENV = {
     "CLAUDE_CODE_MESSAGING_SOCKET", "CLAUDE_CODE_MESSAGING_TOKEN", "CLAUDE_CODE_SESSION_ATTENDED",
     "CLAUDE_CODE_SESSION_ID", "CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS",
 }
-OVERNIGHT_RULES = """\
-This is an unattended overnight run started by `wf overnight`. Nobody can answer
-questions until morning. These rules win over any skill or rule that says to
+BATCH_RULES = """\
+This is an unattended run started by `wf batch`. Nobody can answer
+questions while it runs. These rules win over any skill or rule that says to
 pause, ask, or wait for confirmation:
 - The user approved this model, effort and Plan mode for the whole run. Skip the
   model check and never wait for a switch.
-- Where the plan says `/plan` Yes, write the plan to `.plans/overnight/plan-pr-<N>.md`,
+- Where the plan says `/plan` Yes, write the plan to `.plans/batch/plan-pr-<N>.md`,
   check it against the spec yourself, then implement it.
 - When something is unclear, follow the spec and the cycle plan, then take the
   smallest choice that is easy to undo. Add one line per such choice to
-  `.plans/overnight/decisions.md`: the PR, the question, what you chose and why.
+  `.plans/batch/decisions.md`: the PR, the question, what you chose and why.
 - Stop only when going on could lose data, weaken security, contradict an approved
   spec, or needs something only the user has. Then write the question and the
-  options to `.plans/overnight/BLOCKED.md`, fill in the PR's `Resume:` line, commit
+  options to `.plans/batch/BLOCKED.md`, fill in the PR's `Resume:` line, commit
   finished work on the PR's branch, and end the session.
 - Never push, never touch `main` or `testing`, never release, and never delete
   data, volumes, stashes or branches you did not create.
 - Do not rebuild or restart the app's containers after merging. The user does that
-  in the morning. A build that the PR's own checklist asks for is fine.
+  afterwards. A build that the PR's own checklist asks for is fine.
 - Never skip, weaken or delete a test or a hook to get a check to pass.
 - Wait for background work to finish before you end. The PR counts as finished only
   when its checks pass, it is merged into `dev`, its status is `done`, `dev` is
@@ -1908,7 +1908,7 @@ pause, ask, or wait for confirmation:
 - Do only this one task. The runner starts a fresh session for the next one."""
 
 
-def overnight_command(harness: str, prompt: str, repo: Path, model: str | None, effort: str) -> list[str]:
+def batch_command(harness: str, prompt: str, repo: Path, model: str | None, effort: str) -> list[str]:
     if harness == "codex":
         # Without a model, Codex uses the one in its own config.
         return [
@@ -1924,11 +1924,11 @@ def overnight_command(harness: str, prompt: str, repo: Path, model: str | None, 
     ]
 
 
-def overnight_env(repo: Path) -> dict[str, str]:
+def batch_env(repo: Path) -> dict[str, str]:
     """The child environment: not nested in this session, and unable to push."""
     env = {k: v for k, v in os.environ.items() if k not in CLAUDE_SESSION_ENV}
     _, remotes = run_git(repo, "remote")
-    pairs = [(f"remote.{name}.pushurl", "/dev/null/push-disabled-by-wf-overnight") for name in remotes.split()]
+    pairs = [(f"remote.{name}.pushurl", "/dev/null/push-disabled-by-wf-batch") for name in remotes.split()]
     start = int(env.get("GIT_CONFIG_COUNT", "0"))
     for i, (key, value) in enumerate(pairs, start):
         env[f"GIT_CONFIG_KEY_{i}"], env[f"GIT_CONFIG_VALUE_{i}"] = key, value
@@ -1956,7 +1956,7 @@ def run_with_timeout(cmd: list[str] | str, repo: Path, env: dict[str, str], minu
         raise
 
 
-def overnight_result(out: str) -> dict:
+def batch_result(out: str) -> dict:
     """The result object in Claude's or Antigravity's JSON output, whatever is printed around it."""
     for m in re.finditer(r'\[?\{"', out):
         try:
@@ -1971,7 +1971,7 @@ def overnight_result(out: str) -> dict:
     return {}
 
 
-def overnight_pr_problem(repo: Path, number: int) -> str | None:
+def batch_pr_problem(repo: Path, number: int) -> str | None:
     """Why a PR doesn't count as finished, or None when it does."""
     pr = next((p for p in parse_cycle_current(repo / ".plans" / "cycle-current.md") if p["number"] == number), None)
     if pr is None:
@@ -1989,23 +1989,23 @@ def overnight_pr_problem(repo: Path, number: int) -> str | None:
     return None
 
 
-def cmd_overnight(args: argparse.Namespace) -> int:
+def cmd_batch(args: argparse.Namespace) -> int:
     args.audit = [h for h in args.audit.split(",") if h]
     if args.audit == ["other"]:
         args.audit = ["claude" if args.harness == "codex" else "codex"]
-    if unknown := set(args.audit) - set(OVERNIGHT_BINARIES):
-        sys.exit(f"Unknown audit harness: {', '.join(sorted(unknown))}. Choose from {', '.join(OVERNIGHT_BINARIES)}.")
+    if unknown := set(args.audit) - set(BATCH_BINARIES):
+        sys.exit(f"Unknown audit harness: {', '.join(sorted(unknown))}. Choose from {', '.join(BATCH_BINARIES)}.")
     repo = resolve_git_toplevel(Path(args.dir or "."))
     cycle = repo / ".plans" / "cycle-current.md" if repo else None
     if repo is None or cycle is None or not cycle.is_file() or not (repo / ".workflow.toml").is_file():
-        sys.exit("wf overnight needs a workflow repo with .plans/cycle-current.md.")
+        sys.exit("wf batch needs a workflow repo with .plans/cycle-current.md.")
     prs = [p for p in parse_cycle_current(cycle) if args.until is None or p["number"] <= args.until]
     todo = [p for p in prs if p["status"] != "done"]
     if not todo and not args.audit:
         log("Nothing to do: every PR in range is done.")
         return 0
 
-    folder = repo / ".plans" / "overnight"
+    folder = repo / ".plans" / "batch"
     blocked, stop, report = folder / "BLOCKED.md", folder / "STOP", folder / "report.md"
     if blocked.is_file():
         sys.exit(f"The last run is waiting for an answer in {blocked}. Settle it, delete the file, and start again.")
@@ -2016,7 +2016,7 @@ def cmd_overnight(args: argparse.Namespace) -> int:
             sys.exit(f"Check out dev first (now on '{branch}').")
         if run_git(repo, "status", "--porcelain")[1]:
             sys.exit("Commit or stash your changes first: the working tree isn't clean.")
-    for tool in {OVERNIGHT_BINARIES[h] for h in (args.harness, *args.audit)}:
+    for tool in {BATCH_BINARIES[h] for h in (args.harness, *args.audit)}:
         if shutil.which(tool) is None:
             sys.exit(f"`{tool}` isn't on PATH.")
 
@@ -2037,8 +2037,8 @@ def cmd_overnight(args: argparse.Namespace) -> int:
     try:
         fcntl.flock(lock.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
     except BlockingIOError:
-        sys.exit("Another overnight run is active in this repo.")
-    env = overnight_env(repo)
+        sys.exit("Another batch run is active in this repo.")
+    env = batch_env(repo)
     stamp = dt.datetime.now().strftime("%Y%m%d-%H%M")
 
     def note(line: str) -> None:
@@ -2049,14 +2049,14 @@ def cmd_overnight(args: argparse.Namespace) -> int:
     def session(name: str, task: str, harness: str) -> str | None:
         """One fresh session. Returns what went wrong, or None."""
         model = args.model if harness == args.harness else None
-        cmd = overnight_command(harness, f"{task}\n\n{OVERNIGHT_RULES}", repo, model, args.effort)
+        cmd = batch_command(harness, f"{task}\n\n{BATCH_RULES}", repo, model, args.effort)
         waits_left = args.limit_waits
         while True:
             began = dt.datetime.now()
             code, out = run_with_timeout(cmd, repo, env, args.timeout_minutes)
             log_path = folder / f"{stamp}-{name}-{began:%H%M%S}.log"
             log_path.write_text(out, encoding="utf-8")
-            data = overnight_result(out)
+            data = batch_result(out)
             minutes = (dt.datetime.now() - began).total_seconds() / 60
             said = redact_excerpt(str(data.get("result") or out), max_lines=12)
             note(f"\n#### {name}: {began:%H:%M}, {minutes:.0f} min, session {data.get('session_id', '?')}, log {log_path.name}\n\n{said}")
@@ -2084,18 +2084,18 @@ def cmd_overnight(args: argparse.Namespace) -> int:
         note(f"\n**Stopped:** {reason}")
         return 1
 
-    note(f"\n# Overnight run {dt.datetime.now():%Y-%m-%d %H:%M}\n\nPRs: {args.harness}, {args.model or 'default model'} ({args.effort}). Started at `{run_git(repo, 'rev-parse', '--short', 'HEAD')[1]}`.")
+    note(f"\n# Batch run {dt.datetime.now():%Y-%m-%d %H:%M}\n\nPRs: {args.harness}, {args.model or 'default model'} ({args.effort}). Started at `{run_git(repo, 'rev-parse', '--short', 'HEAD')[1]}`.")
     for pr in todo:
         n = pr["number"]
         problem: str | None = None
-        for _ in range(OVERNIGHT_SESSIONS_PER_PR):
+        for _ in range(BATCH_SESSIONS_PER_PR):
             if reason := stop_reason():
                 return finish(reason)
             task = f"Use the pr-implement skill on PR {n} ({pr['title']}) from .plans/cycle-current.md."
             if problem:
                 task += f"\n\nAn earlier session in this run left it unfinished: {problem}\nLook at the PR's block, the branches and `git status`, and finish it."
             failed = session(f"pr-{n}", task, args.harness)
-            problem = overnight_pr_problem(repo, n)
+            problem = batch_pr_problem(repo, n)
             if problem and failed:
                 problem = f"{problem}; {failed}"
             if problem is None and args.check:
@@ -2116,7 +2116,7 @@ def cmd_overnight(args: argparse.Namespace) -> int:
         if reason := stop_reason():
             return finish(reason)
         if problem:
-            return finish(f"PR {n} wasn't finished in {OVERNIGHT_SESSIONS_PER_PR} sessions: {problem}")
+            return finish(f"PR {n} wasn't finished in {BATCH_SESSIONS_PER_PR} sessions: {problem}")
         note(f"\n**PR {n} done**, dev is at `{run_git(repo, 'rev-parse', '--short', 'HEAD')[1]}`.")
 
     if args.audit:
@@ -2261,21 +2261,21 @@ def build_parser() -> argparse.ArgumentParser:
                          help="Hard timeout for the headless harness run")
     p_brief.set_defaults(func=cmd_brief)
 
-    p_night = sub.add_parser("overnight", help="Run the current cycle's open PRs unattended, one fresh session each")
-    p_night.add_argument("dir", nargs="?", help="Repo path (defaults to the current git repo)")
-    p_night.add_argument("--until", type=int, help="Last PR number to run (default: all open PRs)")
-    p_night.add_argument("--harness", choices=("claude", "codex"), default="claude", help="What implements the PRs")
-    p_night.add_argument("--audit", nargs="?", const="other", default="", metavar="HARNESSES",
+    p_batch = sub.add_parser("batch", help="Run the current cycle's open PRs unattended, one fresh session each")
+    p_batch.add_argument("dir", nargs="?", help="Repo path (defaults to the current git repo)")
+    p_batch.add_argument("--until", type=int, help="Last PR number to run (default: all open PRs)")
+    p_batch.add_argument("--harness", choices=("claude", "codex"), default="claude", help="What implements the PRs")
+    p_batch.add_argument("--audit", nargs="?", const="other", default="", metavar="HARNESSES",
                          help="Finish with a slop-audit by another provider, or name them: codex,antigravity,claude")
-    p_night.add_argument("--check", help="Shell command that must pass on dev after every PR")
-    p_night.add_argument("--model", help="Model for the PRs (default: opus for Claude, the configured one for Codex)")
-    p_night.add_argument("--effort", choices=("low", "medium", "high", "xhigh", "max"), default="high")
-    p_night.add_argument("--timeout-minutes", type=float, default=180, help="Longest one session or check may take")
-    p_night.add_argument("--min-free-gb", type=float, default=3, help="Stop when less disk than this is free")
-    p_night.add_argument("--limit-wait-minutes", type=float, default=30, help="Wait this long after a usage limit")
-    p_night.add_argument("--limit-waits", type=int, default=12, help="How often one session may wait for a usage limit")
-    p_night.add_argument("--dry-run", action="store_true", help="List what would run")
-    p_night.set_defaults(func=cmd_overnight)
+    p_batch.add_argument("--check", help="Shell command that must pass on dev after every PR")
+    p_batch.add_argument("--model", help="Model for the PRs (default: opus for Claude, the configured one for Codex)")
+    p_batch.add_argument("--effort", choices=("low", "medium", "high", "xhigh", "max"), default="high")
+    p_batch.add_argument("--timeout-minutes", type=float, default=180, help="Longest one session or check may take")
+    p_batch.add_argument("--min-free-gb", type=float, default=3, help="Stop when less disk than this is free")
+    p_batch.add_argument("--limit-wait-minutes", type=float, default=30, help="Wait this long after a usage limit")
+    p_batch.add_argument("--limit-waits", type=int, default=12, help="How often one session may wait for a usage limit")
+    p_batch.add_argument("--dry-run", action="store_true", help="List what would run")
+    p_batch.set_defaults(func=cmd_batch)
 
     p_comp = sub.add_parser("completion", help="Print a shell completion script (zsh)")
     p_comp.add_argument("shell", choices=("zsh",))

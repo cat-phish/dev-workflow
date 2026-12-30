@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests for `wf overnight`, run against a fake `claude` on PATH."""
+"""Tests for `wf batch`, run against a fake `claude` on PATH."""
 
 from __future__ import annotations
 
@@ -46,7 +46,7 @@ if step == "dirty":
     finish()
     pathlib.Path("app.txt").write_text("left over\n")
 if step == "block":
-    pathlib.Path(".plans/overnight/BLOCKED.md").write_text("Which colour?\n")
+    pathlib.Path(".plans/batch/BLOCKED.md").write_text("Which colour?\n")
 if step == "limit":
     error, result = True, "You've hit your usage limit"
 if step == "hang":
@@ -69,7 +69,7 @@ CYCLE = "# Cycle\n\n" + "\n".join(
 )
 
 
-class OvernightTests(unittest.TestCase):
+class BatchTests(unittest.TestCase):
     def setUp(self) -> None:
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
@@ -103,7 +103,7 @@ class OvernightTests(unittest.TestCase):
         (self.root / "script.txt").write_text(script)
         env = {**os.environ, "PATH": f"{self.root / 'bin'}:{os.environ['PATH']}", "FAKE_ROOT": str(self.root), "CLAUDECODE": "1"}
         return subprocess.run(
-            [sys.executable, str(WF_SCRIPT), "overnight", str(self.repo), "--min-free-gb", "0", *args],
+            [sys.executable, str(WF_SCRIPT), "batch", str(self.repo), "--min-free-gb", "0", *args],
             env=env, capture_output=True, text=True, timeout=60,
         )
 
@@ -112,7 +112,7 @@ class OvernightTests(unittest.TestCase):
         return path.read_text().splitlines() if path.is_file() else []
 
     def report(self) -> str:
-        return (self.repo / ".plans" / "overnight" / "report.md").read_text()
+        return (self.repo / ".plans" / "batch" / "report.md").read_text()
 
     def test_runs_each_open_pr_in_its_own_session_up_to_the_last_one_asked_for(self) -> None:
         res = self.run_wf("done done", "--until", "3")
@@ -201,16 +201,16 @@ class OvernightTests(unittest.TestCase):
         self.assertEqual(self.calls(), [])
 
     def test_stop_file_ends_the_run_before_the_next_pr(self) -> None:
-        (self.repo / ".plans" / "overnight").mkdir()
-        (self.repo / ".plans" / "overnight" / "STOP").touch()
+        (self.repo / ".plans" / "batch").mkdir()
+        (self.repo / ".plans" / "batch" / "STOP").touch()
         self.assertEqual(self.run_wf("done").returncode, 1)
         self.assertEqual(self.calls(), [])
 
     def test_reads_the_result_with_other_output_around_it(self) -> None:
         want = {"type": "result", "is_error": False, "result": 'a {"b": 1}'}
         for text in (json.dumps(want), f"warning: x\n{json.dumps(want)}\nbye", json.dumps([{"type": "system"}, want])):
-            self.assertEqual(wf.overnight_result(text), want)
-        self.assertEqual(wf.overnight_result("no json"), {})
+            self.assertEqual(wf.batch_result(text), want)
+        self.assertEqual(wf.batch_result("no json"), {})
 
     def test_dry_run_starts_nothing(self) -> None:
         res = self.run_wf("done", "--until", "3", "--dry-run")
