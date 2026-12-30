@@ -106,7 +106,7 @@ skill` to prepare one: it asks the open questions first, so they don't stop the 
 | Option | What it does |
 | --- | --- |
 | `--until N` | Stop after PR N. Without it, all open PRs run. |
-| `--audit` | End with a `slop-audit` session. |
+| `--audit` | End with a `slop-audit` by Codex, a different provider than the one that wrote the code. `--audit claude,codex` runs one with each. |
 | `--check "CMD"` | A command that must pass on `dev` after every PR. |
 | `--model`, `--effort` | Default to `opus` and `high`. |
 | `--timeout-minutes` | Longest one session or check may take (180). |

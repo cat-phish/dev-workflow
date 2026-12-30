@@ -5,7 +5,9 @@
   that the PR is merged into `dev` with a clean tree, and can run a test command
   after each one. It stops when a PR can't be finished in 3 sessions, when an
   agent writes a question to `.plans/overnight/BLOCKED.md`, or when the disk is
-  nearly full. It never pushes. Example:
+  nearly full. It never pushes.
+  With `--audit` it ends with a `slop-audit` by Codex; `--audit claude,codex` runs
+  one with each. Example:
   `wf overnight --until 20 --audit --check "npm run lint && npm test"`. The skill
   settles open questions before the run and goes through the report afterwards.
 

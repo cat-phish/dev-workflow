@@ -34,6 +34,8 @@ Start a run only when the user asks for one. It runs on Claude Code only.
 ## Before the run
 
 1. **Pick the range.** Agree on the last PR and whether to end with `slop-audit`.
+   `--audit` runs it with Codex, because Claude wrote the code and another provider
+   notices different things. `--audit claude,codex` adds one by Claude.
    Suggest stopping at a checkpoint the plan already names.
 2. **Clear up questions.** Read the plan's header and every PR block in range. Look
    for "ask the user", "settle", open points, dependencies to install, spec gaps,
@@ -103,5 +105,8 @@ repo.
    change later.
 3. After an answer to `BLOCKED.md`, write it into the spec or plan, delete the file,
    and offer to start the run again. It continues at the first open PR.
-4. List what was left for the user: rebuilding containers, trying the changes, and
+4. With two audits, compare them: findings both have, then those only one has, each
+   checked against the code. Put them in one `YYYY-MM-DD-cycle-audit.md` with one
+   **Fix now** list and one backlog list, so there is still a single Cooldown pass.
+5. List what was left for the user: rebuilding containers, trying the changes, and
    the audit's findings. Never push or release here; that is `release-promote`.

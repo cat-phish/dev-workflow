@@ -11,7 +11,7 @@ Subcommands:
     wf update <dir> [--dry-run] [--force]
     wf models [light|standard|deep] [--hint TEXT]
     wf next [dir] [--all] [--json]
-    wf overnight [dir] [--until N] [--audit] [--check CMD] [--dry-run]
+    wf overnight [dir] [--until N] [--audit [codex|claude|claude,codex]] [--check CMD] [--dry-run]
     wf brief (--init | --context | --mark-done | --run) [options]
 """
 
@@ -1969,6 +1969,9 @@ def overnight_pr_problem(repo: Path, number: int) -> str | None:
 
 
 def cmd_overnight(args: argparse.Namespace) -> int:
+    args.audit = [h for h in args.audit.split(",") if h]
+    if set(args.audit) - {"claude", "codex"}:
+        sys.exit("--audit takes codex, claude, or claude,codex.")
     repo = resolve_git_toplevel(Path(args.dir or "."))
     cycle = repo / ".plans" / "cycle-current.md" if repo else None
     if repo is None or cycle is None or not cycle.is_file() or not (repo / ".workflow.toml").is_file():
@@ -1990,8 +1993,9 @@ def cmd_overnight(args: argparse.Namespace) -> int:
             sys.exit(f"Check out dev first (now on '{branch}').")
         if run_git(repo, "status", "--porcelain")[1]:
             sys.exit("Commit or stash your changes first: the working tree isn't clean.")
-    if shutil.which("claude") is None:
-        sys.exit("`claude` isn't on PATH.")
+    for tool in {"claude", *args.audit}:
+        if shutil.which(tool) is None:
+            sys.exit(f"`{tool}` isn't on PATH.")
 
     def disk_problem() -> str | None:
         free = shutil.disk_usage(repo).free / 1e9
@@ -2002,7 +2006,7 @@ def cmd_overnight(args: argparse.Namespace) -> int:
     if args.dry_run:
         for pr in todo:
             log(f"PR {pr['number']} — {pr['title']} ({pr['status']})")
-        log(f"Then: {'slop-audit' if args.audit else 'stop'}. Model: {args.model} ({args.effort}). Check: {args.check or 'none'}")
+        log(f"Then: {'slop-audit with ' + ' and '.join(args.audit) if args.audit else 'stop'}. Model: {args.model} ({args.effort}). Check: {args.check or 'none'}")
         return 0
 
     folder.mkdir(exist_ok=True)
@@ -2019,9 +2023,13 @@ def cmd_overnight(args: argparse.Namespace) -> int:
         with report.open("a", encoding="utf-8") as f:
             f.write(line + "\n")
 
-    def session(name: str, task: str) -> str | None:
-        """One fresh Claude session. Returns what went wrong, or None."""
+    def session(name: str, task: str, harness: str = "claude") -> str | None:
+        """One fresh session. Returns what went wrong, or None."""
         cmd = [
+            # The model comes from Codex's own config. Its sandbox has no network and can't write to .git.
+            "codex", "exec", "--cd", str(repo), "--sandbox", "workspace-write", "-c", 'approval_policy="never"',
+            "-c", f"model_reasoning_effort={args.effort}", f"{task}\n\n{OVERNIGHT_RULES}",
+        ] if harness == "codex" else [
             "claude", "-p", f"{task}\n\n{OVERNIGHT_RULES}", "--model", args.model, "--effort", args.effort,
             "--permission-mode", "auto", "--output-format", "json",
             "--disallowedTools", "Bash(git push)", "Bash(git push *)", "AskUserQuestion",
@@ -2094,11 +2102,18 @@ def cmd_overnight(args: argparse.Namespace) -> int:
     if args.audit:
         audits = repo / ".plans" / "audits"
         seen = lambda: {(p.name, p.stat().st_mtime_ns) for p in audits.glob("*.md")} if audits.is_dir() else set()  # noqa: E731
-        before = seen()
         scope = f"PRs up to {args.until}" if args.until else "the whole cycle"
-        failed = session("audit", f"Use the slop-audit skill on the current cycle in .plans/cycle-current.md, covering {scope}. Report findings only; don't fix them.")
-        if failed or not seen() - before:
-            return finish(failed or "the audit session left no new file in .plans/audits/")
+        for harness in args.audit:
+            before = seen()
+            failed = session(
+                f"audit-{harness}",
+                f"Use the slop-audit skill on the current cycle in .plans/cycle-current.md, covering {scope}. "
+                f"Report findings only; don't fix them. Write them to .plans/audits/{dt.date.today()}-cycle-audit-{harness}.md. "
+                "Another model may have audited the same range: don't read its file, so the two stay independent.",
+                harness,
+            )
+            if failed or not seen() - before:
+                return finish(failed or f"the {harness} audit left no new file in .plans/audits/")
     note("\n**Finished** everything it was asked to do.")
     return 0
 
@@ -2229,7 +2244,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_night = sub.add_parser("overnight", help="Run the current cycle's open PRs unattended, one fresh Claude session each")
     p_night.add_argument("dir", nargs="?", help="Repo path (defaults to the current git repo)")
     p_night.add_argument("--until", type=int, help="Last PR number to run (default: all open PRs)")
-    p_night.add_argument("--audit", action="store_true", help="Finish with a slop-audit session")
+    p_night.add_argument("--audit", nargs="?", const="codex", default="", metavar="HARNESSES",
+                         help="Finish with a slop-audit by codex (default), claude, or both: claude,codex")
     p_night.add_argument("--check", help="Shell command that must pass on dev after every PR")
     p_night.add_argument("--model", default="opus")
     p_night.add_argument("--effort", choices=("low", "medium", "high", "xhigh", "max"), default="high")
