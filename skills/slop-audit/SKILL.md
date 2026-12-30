@@ -51,7 +51,9 @@ that implemented most of the cycle.
    - Ready-to-paste backlog lines for deferred items so they are not lost when
      `.plans/` is cleaned up. Use the format `scripts/spec.py lint` accepts
      under `## Tech debt` (no `- [ ]` checkboxes), numbering from the highest
-     existing `B-NNN` in the backlog:
+     existing `B-NNN` in the backlog. Say these IDs are provisional: whoever
+     copies the lines renumbers them from the backlog's highest `B-NNN` at copy
+     time, because other work may add entries in between:
      `- B-012 [debt] [low] (YYYY-MM-DD, from slop-audit) Summary with file:line`
      (priority `[low]` for `Low` findings, otherwise `[medium]`)
 5. **Exit cleanly.** Save `.plans/next.md` and print a fresh-chat `Next chat:`

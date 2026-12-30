@@ -49,7 +49,11 @@ Execute **one scoped task ("PR") only** per chat session so context stays small 
    resets where possible.
 5. **Implement minimally.** Follow `AGENTS.md` and `docs/architecture.md`
    layering rules (and the `ponytail` skill—smallest complete change, no
-   unrequested abstractions—on harnesses without Ponytail hooks). Prefer
+   unrequested abstractions—on harnesses without Ponytail hooks). If the UI
+   hides, filters or confirms an action, the server must enforce the same rule,
+   with a test that calls the API directly. A review or approval gate fails
+   closed: if building or saving the review errors, stop that item (or show the
+   error in the review), never let it continue past the gate. Prefer
    extracting a shared helper over copy-pasting >25 lines. Log out-of-scope
    bugs or ideas in `BACKLOG.md`—do not fix them here.
 6. **Checkpoint continuously.** Tick `- [x]` items in `.plans/cycle-current.md`
