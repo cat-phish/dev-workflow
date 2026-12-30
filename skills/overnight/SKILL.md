@@ -58,10 +58,35 @@ Run this from the repo as a background task of this chat (Bash with
 wf overnight --until <N> --audit --check '<lint and test command>'
 ```
 
-The chat has to stay open until the run ends. Tell the user that. Also start a
-background wait for the first PR's result in `.plans/overnight/report.md`, and report
-it: the first session shows whether permissions, tests and merging work unattended.
-When the run ends, this chat is notified. Then do "The next morning" below.
+The chat has to stay open until the run ends. Tell the user that.
+
+## Report progress in the chat
+
+After every PR, post its result and the total progress. Start this wait as a second
+background task. It ends at the next result, or when the run is no longer active:
+
+```sh
+from=<lines of report.md already reported, 0 at first>; r=.plans/overnight/report.md
+until tail -n +$((from+1)) $r | grep -qE "^\*\*(PR [0-9]+ done|Stopped|Finished)|^PR [0-9]+ isn't finished|^Usage limit" \
+  || flock -n .plans/overnight/lock true; do sleep 10; done
+tail -n +$((from+1)) $r; echo "next from: $(wc -l < $r)"
+grep -E '^### PR |^- \*\*Status:' .plans/cycle-current.md | paste - - | grep -c 'Status:\*\* done'
+```
+
+When it ends:
+
+1. Start it again at once with the new `from`, unless the run has ended.
+2. Post a short update, then end the turn. Don't review or fix anything while the run
+   goes on:
+   - what the PR added, in one or two plain sentences, and how long it took;
+   - new lines in `decisions.md`, if any;
+   - the total: "7 of 20 done, 2 h 10 min in, PR 8 is running". Give an estimate of the
+     end only once 3 or more PRs show a pace.
+3. Say clearly when a PR needs another session, a usage limit is being waited out, or
+   the run stopped.
+
+Report PR 1 with extra care: it shows whether permissions, tests and merging work
+unattended. When the run itself ends, do "The next morning" below.
 
 - **Follow it:** read `.plans/overnight/report.md`.
 - **Stop after the current session:** `touch .plans/overnight/STOP`.
