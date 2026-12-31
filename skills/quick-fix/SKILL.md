@@ -27,8 +27,10 @@ features or multi-file redesigns.
    `Plan mode: No`, `Prompt: Use the quick-fix skill for <B-NNN or summary>;
    resume on branch <branch>.`, and `Waiting on: none`.
 2. **Diagnose before editing.** Locate the root cause by reading only the
-   relevant code paths. Explain the root cause in 2–3 sentences before changing
-   code.
+   relevant code paths. Search the open entries in `BACKLOG.md` for the files
+   and names involved: an entry this fix covers moves to **Done** in Step 6, and
+   one it only partly covers is narrowed to what is left. Explain the root
+   cause in 2–3 sentences before changing code.
 3. **Reproduce with a failing test.** Add the smallest test that reproduces the
    bug and confirm it fails before your fix (note why if a UI/manual check is
    the only feasible repro).

@@ -45,7 +45,8 @@ deferred items in the backlog until the user asks for a new cycle.
    - `- **Spec:** <ID> (behaviors: ...)`
    - `- **Model hint & /plan:** <wf models output> | Yes/No` (see the guide below)
    - `- **Files:** <exact paths>`
-   - `- **Checklist:**` small `- [ ]` steps
+   - `- **Checklist:**` small `- [ ]` steps. The last PR of each feature has one
+     for its paragraph in `docs/README.md`.
    - `- **Verify:**` exact targeted test/build command
    - `- **Resume:**` blank until work pauses (branch, last green check, next step)
 5. **Include a cycle header** recording the starting `dev` commit SHA

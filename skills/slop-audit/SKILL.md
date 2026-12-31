@@ -20,7 +20,9 @@ that implemented most of the cycle.
    (or ask the user for the range, e.g. `<base>..dev`). Run:
    `git diff --stat <base>..HEAD`
    Focus on changed files and the boundaries they touch—do not scan untouched
-   parts of the codebase.
+   parts of the codebase. Search the open entries in `BACKLOG.md` for those
+   files: a finding that is already logged names its `B-NNN` in the report
+   instead of getting a new entry.
 2. **Run mechanical checks first** (whichever exist in the repo):
    - `python3 scripts/spec.py lint`
    - `python3 scripts/loc_ratchet.py` (if configured)
