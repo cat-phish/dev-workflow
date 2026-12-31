@@ -34,6 +34,32 @@ choosing a branch range or preparing a release prompt.
   `refs/remotes/origin/testing` with `git show-ref --verify`. Use Modes 1 and 2
   if either ref exists. Otherwise use Mode 3.
 
+## Versioning & Release Notes
+
+Read any optional versioning keys under `[release]` in `.workflow.toml`:
+
+- `versioning`: `"semver"` (`vMAJOR.MINOR.PATCH`) or `"date"` (`YYYY.MM.DD`). If
+  absent, follow the repo's existing tag convention.
+- `version_file`: path to the file holding the app version (for example
+  `package.json`; keep its lockfile root version in step when present).
+- `release_notes`: path to an in-app What's new / release-notes file (for
+  example `shared/src/whatsNew.ts`), newest entry first. Never write or commit
+  entries without the user's approval.
+- `bump_on_testing`: when `true` (for repos where `testing` is a live server
+  that gets multiple pushes before `main`):
+  - **Mode 1 (`dev -> testing`):** on pushes with user-visible changes, bump
+    `version_file` (minor for features, patch for fixes worth announcing; small
+    follow-up fixes to something already on `testing` may skip a bump) and
+    draft one new entry in `release_notes` covering changes since the previous
+    entry. Show the draft and wait for the user to edit and approve it before
+    committing on `dev`. Never remove or consolidate earlier entries.
+  - **Mode 2 (`testing -> main`):** tag the merge commit with the version
+    already in `version_file` at that commit (`v<version>`). `main` may skip
+    intermediate version numbers when multiple `testing` pushes merge together,
+    and all intermediate `release_notes` entries stay intact so nothing is lost.
+- When `bump_on_testing` is absent or `false`, bump `version_file` and draft
+  `release_notes` (if configured) for user approval at Mode 2 or Mode 3 instead.
+
 ## Checklist Markers
 
 Items in `docs/testing-checklist.md` use four markers:
@@ -72,11 +98,17 @@ longer range keeps Mode 2 from releasing the feature without its fix.
      `(<sha>, YYYY-MM-DD)` or `(<first>..<last>, YYYY-MM-DD)`, oldest first.
 5. **Update `docs/CHANGELOG.md`** (agent draft only; **never edit root
    `CHANGELOG.md`**).
-6. Commit checklist/changelog on `dev`, clear `.plans/next.md` (and any stale
-   `.plans/handoff.md`) if present, then show the user the exact push
-   command (`git push origin dev && git push origin dev:testing`) or run it if
-   asked. The cycle is now closed: do not add a follow-up step for testing or
-   for releasing to `main`.
+6. **Version & release notes (if `[release].bump_on_testing = true`):** when
+   this push has user-visible changes, follow **Versioning & Release Notes**
+   above (bump `version_file`, show the draft entry for `release_notes`, and
+   wait for user approval before committing). Re-run affected checks/builds if
+   code or `package.json` changed.
+7. Commit checklist/changelog (and any approved version/notes update) on `dev`,
+   clear `.plans/next.md` (and any stale `.plans/handoff.md`) if present, then
+   show the user the exact push command
+   (`git push origin dev && git push origin dev:testing`) or run it if asked.
+   The cycle is now closed: do not add a follow-up step for testing or for
+   releasing to `main`.
 
 ## Mode 2 — Promote `testing` to `main` (only when asked)
 1. **Find safe merge point:** Read `docs/testing-checklist.md` (excluding any
@@ -88,8 +120,11 @@ longer range keeps Mode 2 from releasing the feature without its fix.
    - Never cherry-pick across blocking items.
 2. **Verify and show release steps:** Show the exact commit SHA, included items
    (list waived `- [~]` items separately with their reasons, so the user sees
-   what ships untested), and proposed tag (`vX.Y.Z` or `YYYY.MM.DD` per repo
-   convention), create the release branch/PR if asked, and after merge prune the shipped items from
+   what ships untested), and proposed tag (`v<version>` from `version_file` at
+   that commit when `bump_on_testing = true`; otherwise `vX.Y.Z` or
+   `YYYY.MM.DD` per repo convention, bumping `version_file` and drafting
+   `release_notes` for approval if configured). Create the release branch/PR if
+   asked, and after merge prune the shipped items from
    `docs/testing-checklist.md` and remove `.plans/next.md` (and any stale
    `.plans/handoff.md`) if present.
 
@@ -102,7 +137,8 @@ longer range keeps Mode 2 from releasing the feature without its fix.
    already tested locally. If they find a bug, fix it via `quick-fix` before
    merging.
 3. **Update `docs/CHANGELOG.md`** (agent draft only; **never edit root
-   `CHANGELOG.md`**) if not already current.
+   `CHANGELOG.md`**) if not already current, plus `version_file` and approved
+   `release_notes` if configured under `[release]`.
 4. **Promote to `main`:** Show the commit range, proposed tag (if the repo uses
    tags), and exact merge/push commands—or merge `dev` into `main` locally if
    asked. Skip `docs/testing-checklist.md`, and remove `.plans/next.md` (and

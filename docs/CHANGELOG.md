@@ -1,5 +1,14 @@
 # Workflow changes
 
+- `release-promote` now reads optional `[release]` versioning keys from
+  `.workflow.toml`: `versioning` (`"semver"` or `"date"`), `version_file`,
+  `release_notes`, and `bump_on_testing`. When `bump_on_testing = true`, Mode 1
+  (`dev -> testing`) bumps the version and drafts an approved entry in
+  `release_notes` for user-visible changes (keeping every earlier entry intact),
+  and Mode 2 (`testing -> main`) tags `main` with the version already on the
+  merge commit so multiple `testing` pushes never lose notes when merged to
+  `main`.
+
 - New `wf batch` command and `pr-batch` skill: run a cycle's open PRs unattended,
   by day or overnight. Each PR gets its own fresh Claude Code or Codex session. The runner checks
   that the PR is merged into `dev` with a clean tree, and can run a test command
